@@ -1,11 +1,12 @@
-APP CITTADINO – Comitato Lavagnola & limitrofi (versione 1.0)
+APP CITTADINO 1.0 – Comitato Lavagnola & limitrofi
 
-Cartella da pubblicare così com'è su GitHub Pages (repository pubblico, ramo main, cartella / root).
-- index.html ............ l'app: gli stessi moduli del Portale (segnalazione, proposte, rifiuti, adesione, Albo)
-- config.js ............. indirizzo dell'archivio (app web Apps Script, termina con /exec)
-- manifest.webmanifest .. nome, colori e icone per l'installazione sul telefono
-- sw.js ................. funzionamento senza rete e aggiornamenti
-- icon-*.png, apple-touch-icon.png ... icone dal logo «App Cittadino»
+App per i cittadini, separata dal Portale e dal Gestionale. Grafica: progetto Figma «App Cittadini».
+Unico collegamento con il Comitato: i moduli inviati vanno all'archivio (indirizzo in config.js)
+e arrivano nel Gestionale come quelli del Portale (origine «Online»).
 
-I moduli inviati arrivano nell'archivio come quelli del Portale (origine «Online»).
-Link diretti ai moduli: aggiungere ?modulo=segnalazione | proposte | rifiuti | adesione | albo
+Pubblicazione: GitHub Pages, repository pubblico dedicato (meglio un account GitHub diverso da
+quello del Gestionale), ramo main, cartella / (root). Caricare TUTTI i file di questa cartella.
+
+File: index.html, app.js (l'app), config.js (indirizzo archivio, dati allerta, date sportello annullate),
+leaflet.js/.css (mappa), sw.js (funzionamento senza rete), manifest.webmanifest e icone, logo.png.
+Link diretti: ./#modulo/segnalazione | proposte | rifiuti | adesione | albo   ·   ./#allerta
