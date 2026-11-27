@@ -1,0 +1,44 @@
+{
+  "name": "App Cittadino – Comitato Lavagnola & limitrofi",
+  "short_name": "App Cittadino",
+  "description": "Moduli online del Comitato Territoriale: segnalazioni, proposte, rifiuti, adesione, Albo dei Volontari",
+  "lang": "it",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#ffffff",
+  "theme_color": "#254EDB",
+  "icons": [
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Segnala un problema",
+      "url": "./?modulo=segnalazione"
+    },
+    {
+      "name": "Fai una proposta",
+      "url": "./?modulo=proposte"
+    },
+    {
+      "name": "Rifiuti e igiene urbana",
+      "url": "./?modulo=rifiuti"
+    }
+  ]
+}
