@@ -4,8 +4,12 @@
 "use strict";
 {
 const API = window.PORTALE_API || "";
+const PORT = !!window.PORTALE_MODE;                       // stessa app servita da Apps Script come Portale (layer 4 di Figma)
+const GSR = () => !!(window.google && google.script && google.script.run);
+const HS = "https:" + "/" + "/";
+const LOGO = window.APP_LOGO || "logo.png";
 const CFG = window.APP_CITTADINO || {};
-const VERSIONE = "1.0";
+const VERSIONE = "1.1";
 const LS = "ctcit_";
 const EMAIL = "quartierelavagnolacomitato@gmail.com";
 const ZONE = ["Lavagnola", "Valle Lavanestro (Montemoro, Maschio)", "Valle Letimbro (San Bernardo in Valle, Santuario, Cimavalle)",
@@ -48,6 +52,20 @@ const P = {
   refresh: '<path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/>',
 };
 const ic = (n, cls = "") => `<svg class="i ${cls}" viewBox="0 0 24 24" aria-hidden="true">${P[n] || ""}</svg>`;
+
+/* ---------------- stato pubblico dell'archivio (dalla 2.3): informativa in vigore, mai dati di pratiche ---------------- */
+let STATO = ls.get("stato", null);
+function caricaStato() {
+  if (navigator.onLine === false) return;
+  const p = GSR() ? new Promise((ok, ko) => google.script.run.withSuccessHandler(ok).withFailureHandler(ko).statoPortale()) : API ? fetch(API, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify({ action: "stato" }) }).then(r => r.json()) : null;
+  if (!p) return;
+  p.then(r => { if (r && r.ok) { STATO = { informativa_versione: r.informativa_versione || 0, informativa: r.informativa || "", evento: r.evento || null, t: Date.now() }; ls.set("stato", STATO); } }).catch(() => { });
+}
+function informativaCompleta() {
+  const t = STATO && STATO.informativa;
+  modale(`<h2>Informativa sul trattamento dei dati</h2>${t ? `<div class="inf-t">${esc(t)}</div><p class="hint">Versione ${esc(STATO.informativa_versione)}</p>` : `<p>${esc(INFO("gestire le segnalazioni, le proposte e le altre richieste inviate con questa app"))}</p>`}<button type="button" class="btn p" id="inf-ok">Chiudi</button>`);
+  $("#inf-ok").onclick = chiudiModale;
+}
 
 /* ---------------- moduli: stessi campi (id e valori) del Portale, così il Gestionale li mostra come sempre ---------------- */
 const INFO = (scopo) => `I dati sono raccolti dal Comitato per ${scopo} e, se necessario, per trasmetterli al Comune di Savona o all'ente competente. Sono trattati solo dagli incaricati del Comitato, non sono diffusi né usati per altri scopi (art. 18 del Regolamento comunale dei Comitati Territoriali; Regolamento UE 2016/679). Si possono chiedere in ogni momento accesso, rettifica o cancellazione scrivendo a ${EMAIL}.`;
@@ -227,14 +245,14 @@ function legaInstalla(root) {
 
 /* ---------------- schermate ---------------- */
 function scrBenvenuto() {
-  app.innerHTML = `<main class="scr"><div class="hero"><div class="lg"><img src="logo.png" alt="Logo Comitato Territoriale – App Cittadino"></div></div>
+  app.innerHTML = `<main class="scr"><div class="hero"><div class="lg"><img src="${LOGO}" alt="Logo Comitato Territoriale – App Cittadino"></div></div>
     <div class="cnt"><div><h2 class="h2" style="font-size:28px;line-height:36px">Il tuo quartiere,<br>a portata di mano</h2>
     <p class="sub" style="font-size:15px;line-height:23px">Segnala problemi, proponi idee, iscriviti come volontario e invia i moduli al Comitato.</p>
     <p class="hint" style="color:var(--primary);font-weight:500;margin:6px 0 0">Lavagnola · Santuario · Montemoro · Cantagalletto · Marmorassi e zone collinari</p></div>
     ${boxInstalla()}</div>
     <div class="foot" style="flex-direction:column"><button type="button" class="btn p" id="go">Inizia</button></div></main>`;
   legaInstalla(app);
-  $("#go").onclick = () => { ls.set("visto", 1); location.hash = "#home"; };
+  $("#go").onclick = () => { ls.set("visto", 1); go("#home"); };
 }
 
 function prossimiSportelli(n = 2) {
@@ -253,13 +271,32 @@ function prossimiSportelli(n = 2) {
 }
 const fmtG = (d, o) => d.toLocaleDateString("it-IT", o);
 
+function sportelloHtml() {
+  const sp = prossimiSportelli(2), s0 = sp[0], s1 = sp[1];
+  if (!s0) return "";
+  return `<section class="spo" aria-label="Sportello del Comitato"><div class="k">SPORTELLO DEL COMITATO · PROSSIMO APPUNTAMENTO</div>
+      <div class="row"><div class="tile"><small>${esc(fmtG(s0.d, { weekday: "short" }).toUpperCase().replace(".", ""))}</small><b>${s0.d.getDate()}</b><small>${esc(fmtG(s0.d, { month: "short" }).toUpperCase().replace(".", ""))}</small></div>
+      <div><b style="font-size:18px;display:block">${esc(fmtG(s0.d, { weekday: "long", day: "numeric", month: "long" }).replace(/^./, c => c.toUpperCase()))}</b><span style="font-size:13px;line-height:18px;display:block">ore 17–18 · Ex 1ª Circoscrizione, accanto al campo «Scaletti» di Lavagnola</span></div></div>
+      <div class="pill">Il secondo e l'ultimo martedì di ogni mese</div>
+      <div class="ft"><span>${s1 ? "Poi: " + esc(fmtG(s1.d, { weekday: "long", day: "numeric", month: "long" })) : ""}</span><a href="${HS}www.google.com/maps/search/?api=1&query=${encodeURIComponent("Campo sportivo Scaletti Lavagnola Savona")}" target="_blank" rel="noopener">Come arrivare →</a></div></section>`;
+}
+function scrPortale() {
+  app.innerHTML = `<main class="scr phome"><div class="cnt">
+    <header class="ph-top"><div class="ph-t"><h1>Moduli online<span class="pc-only"> per i cittadini</span></h1><p class="sub"><span class="tel-only">Scrivi al Comitato Lavagnola &amp; limitrofi</span><span class="pc-only">Comitato Territoriale Lavagnola · Santuario · Montemoro · Cantagalletto · Marmorassi e zone collinari</span></p></div>
+      <img class="ph-logo" src="${LOGO}" alt="Logo del Comitato Territoriale Lavagnola e limitrofi"><span class="ph-tag pc-only">Portale del Comitato</span></header>
+    <div class="ph-body"><section class="ph-mod" aria-label="Moduli"><div class="lbl">Cosa vuoi comunicare al Comitato?</div>
+      <p class="sub pc-only" style="margin:0">Ogni modulo riceve un numero di registrazione e una ricevuta via e-mail; il Comitato risponde di norma entro 15 giorni.</p>
+      <div class="grid">${ORDINE.map(k => { const F = FORMS[k]; return `<a class="mc ${F.col}" href="#modulo/${k}"><span class="ic">${ic(F.ic)}</span><span><b>${esc(F.tit)}</b><small>${esc(F.sub)}</small></span></a>`; }).join("")}</div></section>
+    <aside class="ph-side">${sportelloHtml()}<p class="hint">Puoi compilare i moduli anche con l'aiuto di un componente del Direttivo allo sportello. Per domande: <a href="mailto:${EMAIL}">${EMAIL}</a> · <a href="#profilo">Informativa sui dati</a></p></aside></div>
+  </div></main>`;
+}
 function scrHome() {
   const prof = ls.get("profilo", {}) || {};
   const nome = prof.ricorda && prof.nome ? String(prof.nome).split(" ")[0] : "";
   const sp = prossimiSportelli(2);
   const s0 = sp[0], s1 = sp[1];
   app.innerHTML = `<main class="scr"><div class="cnt">
-    <div class="hello"><img src="logo.png" alt=""><div style="flex:1"><h2>Ciao${nome ? " " + esc(nome) : ""}! 👋</h2><div class="sub" style="margin:2px 0 0">Comitato Lavagnola &amp; limitrofi</div></div></div>
+    <div class="hello"><img src="${LOGO}" alt=""><div style="flex:1"><h2>Ciao${nome ? " " + esc(nome) : ""}! 👋</h2><div class="sub" style="margin:2px 0 0">Comitato Lavagnola &amp; limitrofi</div></div></div>
     <a class="strip" id="strip" href="#allerta" hidden></a>
     ${standalone() ? "" : `<div id="inst-home">${boxInstalla()}</div>`}
     <section class="sec"><div class="lbl">Cosa vuoi fare?</div><div class="grid">
@@ -272,7 +309,7 @@ function scrHome() {
       <div class="row"><div class="tile"><small>${esc(fmtG(s0.d, { weekday: "short" }).toUpperCase().replace(".", ""))}</small><b>${s0.d.getDate()}</b><small>${esc(fmtG(s0.d, { month: "short" }).toUpperCase().replace(".", ""))}</small></div>
       <div><b style="font-size:18px;display:block">${esc(fmtG(s0.d, { weekday: "long", day: "numeric", month: "long" }).replace(/^./, c => c.toUpperCase()))}</b><span style="font-size:13px;line-height:18px;display:block">ore 17–18 · Ex 1ª Circoscrizione, accanto al campo «Scaletti» di Lavagnola</span></div></div>
       <div class="pill">Il secondo e l'ultimo martedì di ogni mese</div>
-      <div class="ft"><span>${s1 ? "Poi: " + esc(fmtG(s1.d, { weekday: "long", day: "numeric", month: "long" })) : ""}</span><a href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent("Campo sportivo Scaletti Lavagnola Savona")}" target="_blank" rel="noopener">Come arrivare →</a></div></section>` : ""}
+      <div class="ft"><span>${s1 ? "Poi: " + esc(fmtG(s1.d, { weekday: "long", day: "numeric", month: "long" })) : ""}</span><a href="${HS}www.google.com/maps/search/?api=1&query=${encodeURIComponent("Campo sportivo Scaletti Lavagnola Savona")}" target="_blank" rel="noopener">Come arrivare →</a></div></section>` : ""}
     <p class="hint" style="text-align:center">App Cittadino ${VERSIONE} · <a href="#profilo">Informativa e contatti</a></p>
   </div>${nav("#home")}</main>`;
   const ih = $("#inst-home"); if (ih) legaInstalla(ih);
@@ -300,7 +337,7 @@ function campo(f) {
     }
     case "check1":
       return `<div class="f" data-f="${id}"><label class="ck"><input type="checkbox" name="${id}" ${v[id] ? "checked" : ""}><span>${esc(f.text)}${f.req ? ' <span class="req">*</span>' : ""}</span></label></div>`;
-    case "info": return `<div class="note">${ic("info")}<span>${esc(f.text)}</span></div>`;
+    case "info": return `<div class="note">${ic("info")}<span>${esc(f.text)} <a href="#" class="inf-link">Leggi l'informativa completa</a></span></div>`;
     case "note": return `<div class="note">${ic("info")}<span>${esc(f.text)}</span></div>`;
     case "geo": {
       const p = v[id];
@@ -330,7 +367,7 @@ function campo(f) {
 }
 
 function scrModulo(tipo, passo) {
-  const F = FORMS[tipo]; if (!F) { location.hash = "#home"; return; }
+  const F = FORMS[tipo]; if (!F) { go("#home"); return; }
   if (!st || st.tipo !== tipo) st = bozza(tipo);
   if (passo != null) st.step = Math.max(0, Math.min(F.steps.length - 1, passo));
   const S = F.steps[st.step], n = F.steps.length;
@@ -355,7 +392,7 @@ function chiediFiltro112() {
   $("#f-si").onclick = () => {
     modale(`<h2 style="color:var(--danger)">Chiama subito il 112</h2><p>Questo modulo non è un servizio di soccorso: viene letto dal Comitato nei giorni successivi.</p>
       <a class="btn d" href="tel:112">${ic("tel")} Chiama il 112</a><button type="button" class="btn s" id="f-back">Torna indietro</button>`);
-    $("#f-back").onclick = () => { chiudiModale(); location.hash = "#home"; };
+    $("#f-back").onclick = () => { chiudiModale(); go("#home"); };
   };
 }
 
@@ -375,12 +412,13 @@ function legaModulo(F) {
     else if (b.dataset.c) { const id = b.dataset.c, c = v[id] || { sel: [], other: "" }, s = new Set(c.sel || []); s.has(b.dataset.v) ? s.delete(b.dataset.v) : s.add(b.dataset.v); v[id] = { sel: [...s], other: c.other || "" }; salvaBozza(); b.setAttribute("aria-pressed", s.has(b.dataset.v)); const fw = b.closest(".f"); fw.classList.remove("err"); const em = $(".em", fw); if (em) em.remove(); }
     else if (b.dataset.delatt != null) { st.atts.splice(+b.dataset.delatt, 1); salvaBozza(); ridisegna(); }
   });
+  $$(".inf-link", frm).forEach(a => a.onclick = (e) => { e.preventDefault(); informativaCompleta(); });
   const ph = $("#ph-in"); if (ph) ph.onchange = async () => { await aggiungiFile(ph.files); ridisegna(); };
   geo(); firma();
   $("#avanti").onclick = () => {
     const miss = mancanti(F.steps[st.step].fields);
     if (miss.length) { segnala(miss); return; }
-    if (st.step < F.steps.length - 1) { st.step++; salvaBozza(); location.hash = `#modulo/${st.tipo}/${st.step}`; }
+    if (st.step < F.steps.length - 1) { st.step++; salvaBozza(); go(`#modulo/${st.tipo}/${st.step}`); }
     else invia(F);
   };
   const gd = $("#geo-del"); if (gd) gd.onclick = (e) => { e.preventDefault(); delete v.posizione; salvaBozza(); ridisegna(); };
@@ -477,12 +515,13 @@ function firma() {
 let inviando = false;
 async function invia(F) {
   if (inviando) return;
-  if (!API) { nonInviata("Indirizzo dell'archivio non configurato."); return; }
+  if (!API && !GSR()) { nonInviata("Indirizzo dell'archivio non configurato."); return; }
   if (navigator.onLine === false) { nonInviata("Il telefono non è connesso a internet."); return; }
   const values = { ...st.values, data_firma: oggi() };
+  if (st.tipo === "segnalazione") values.pericolo = "No";                   // risposta alla domanda «pericolo per persone?» data all'apertura
   Object.keys(values).forEach(k => { const f = allFields(F).find(x => x.id === k); if (f && !vis(f, values)) delete values[k]; });
   const payload = {
-    type: st.tipo, token: st.token, values, elapsed: Date.now() - (st.t0 || Date.now()), website: ($("#website") || {}).value || "",
+    type: st.tipo, token: st.token, values, canale: PORT ? "portale" : "app", informativa_versione: (STATO && STATO.informativa_versione) || 0, elapsed: Date.now() - (st.t0 || Date.now()), website: ($("#website") || {}).value || "",
     sigs: st.sigs.firma ? { firma: st.sigs.firma } : {},
     atts: st.atts.map(a => ({ kind: a.kind, name: a.name, mime: a.mime, title: a.title, desc: a.desc, b64: a.kind === "image" ? a.data.split(",")[1] : a.b64 })),
   };
@@ -490,8 +529,10 @@ async function invia(F) {
   payload.elapsed = Date.now() - st.t0;
   inviando = true; const b = $("#avanti"); if (b) { b.disabled = true; b.textContent = "Invio in corso…"; }
   try {
-    const ctl = new AbortController(), to = setTimeout(() => ctl.abort(), 90000);
-    const r = await fetch(API, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify({ action: "submit", payload }), signal: ctl.signal }).then(x => x.json()).finally(() => clearTimeout(to));
+    let r;
+    if (GSR()) r = await new Promise((ok, ko) => google.script.run.withSuccessHandler(ok).withFailureHandler(e => ko(new Error((e && e.message) || "Archivio non raggiungibile."))).inviaModulo(payload));
+    else { const ctl = new AbortController(), to = setTimeout(() => ctl.abort(), 90000);
+      r = await fetch(API, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify({ action: "submit", payload }), signal: ctl.signal }).then(x => x.json()).finally(() => clearTimeout(to)); }
     if (!r || !r.ok || !r.id) throw new Error((r && r.error) || "L'archivio non ha restituito il numero.");
     const ogg = String(values.titolo || values.descrizione || values.cognome || F.nome).slice(0, 80);
     const elenco = (ls.get("inviate", []) || []).filter(x => x.id !== r.id);
@@ -501,7 +542,7 @@ async function invia(F) {
     if (prof.ricorda) { ["nome", "email", "telefono"].forEach(k => { if (values[k] && !(st.tipo === "adesione" && k === "nome")) prof[k] = values[k]; }); ls.set("profilo", prof); }
     ls.del("bozza_" + st.tipo);
     const fatto = { id: r.id, email: values.email || "", tipo: st.tipo }; st = null;
-    ls.set("ultimo", fatto); location.hash = "#ok";
+    ls.set("ultimo", fatto); go("#ok");
   } catch (e) {
     nonInviata(e && e.name === "AbortError" ? "L'archivio non ha risposto in tempo." : String((e && e.message) || e));
   } finally { inviando = false; const b2 = $("#avanti"); if (b2) { b2.disabled = false; b2.textContent = "Invia al Comitato"; } }
@@ -516,13 +557,13 @@ function nonInviata(motivo) {
 }
 
 function scrOk() {
-  const u = ls.get("ultimo"); if (!u) { location.hash = "#home"; return; }
+  const u = ls.get("ultimo"); if (!u) { go("#home"); return; }
   app.innerHTML = `<main class="scr"><div class="cnt ok" style="padding-top:48px">
     <div class="ring"><div>${ic("check")}</div></div>
     <div><h2 class="h2">Modulo inviato!</h2><p class="sub">Il Comitato lo esaminerà e ti risponderà, di norma entro 15 giorni.</p></div>
     <div class="code"><span class="hint">Numero di registrazione</span><b id="cod">${esc(u.id)}</b><button type="button" class="copy" id="cp">${ic("copy")} Copia numero</button></div>
-    <div class="note s" style="text-align:left">${ic("check")}<span>${u.email ? `Ricevuta inviata a <b>${esc(u.email)}</b> (controlla anche lo spam). ` : ""}Il numero è salvato anche in «Inviate» su questo telefono.</span></div>
-  </div><div class="foot" style="flex-direction:column"><a class="btn p" href="#inviate">Le mie segnalazioni</a><a class="btn s" href="#home">Torna alla home</a></div></main>`;
+    <div class="note s" style="text-align:left">${ic("check")}<span>${u.email ? `Ricevuta inviata a <b>${esc(u.email)}</b> (controlla anche lo spam). ` : ""}${PORT ? "Indica questo numero in ogni comunicazione con il Comitato." : "Il numero è salvato anche in «Inviate» su questo telefono."}</span></div>
+  </div><div class="foot" style="flex-direction:column">${PORT ? `<a class="btn p" href="#home">Torna ai moduli</a>` : `<a class="btn p" href="#inviate">Le mie segnalazioni</a><a class="btn s" href="#home">Torna alla home</a>`}</div></main>`;
   $("#cp").onclick = async () => { try { await navigator.clipboard.writeText(u.id); $("#cp").textContent = "Copiato ✓"; } catch (e) { toast("Seleziona il numero e copialo"); } };
 }
 
@@ -547,6 +588,7 @@ function scrProfilo() {
         <div class="f"><label for="p_email">E-mail</label><input class="in" id="p_email" type="email" autocomplete="email" value="${esc(p.email || "")}"></div>
         <div class="f"><label for="p_tel">Telefono</label><input class="in" id="p_tel" type="tel" autocomplete="tel" value="${esc(p.telefono || "")}"></div></div></section>
     <section class="card"><div class="kick">Informativa sui dati personali</div><p style="margin:0;font-size:13.5px;line-height:1.5">${esc(INFO("gestire le segnalazioni, le proposte e le altre richieste inviate con questa app"))}</p>
+      <button type="button" class="btn s" id="inf-full">Leggi l'informativa completa${STATO && STATO.informativa_versione ? " (versione " + esc(STATO.informativa_versione) + ")" : ""}</button>
       <p class="hint" style="margin:0">L'app invia i moduli all'archivio riservato del Comitato e non legge né conserva dati di altre persone.</p></section>
     <section class="card"><div class="kick">Comitato</div>
       <a class="rowl" href="mailto:${EMAIL}"><span><b>Scrivi al Comitato</b><small>${EMAIL}</small></span>${ic("next")}</a>
@@ -556,6 +598,7 @@ function scrProfilo() {
     <p class="hint" style="text-align:center">Comitato Lavagnola &amp; limitrofi · App Cittadino ${VERSIONE}</p>
   </div>${nav("#profilo")}</main>`;
   legaInstalla(app);
+  $("#inf-full").onclick = informativaCompleta;
   const salva = () => { const q = { ricorda: $("#ric").checked, nome: $("#p_nome").value.trim(), email: $("#p_email").value.trim(), telefono: $("#p_tel").value.trim() }; if (!q.ricorda) { q.nome = q.email = q.telefono = ""; } ls.set("profilo", q); $("#dati").hidden = !q.ricorda; };
   $("#ric").onchange = salva; ["#p_nome", "#p_email", "#p_tel"].forEach(s => $(s).oninput = salva);
   $("#cancella").onclick = () => {
@@ -614,7 +657,7 @@ async function striscia() {
 let zonaSel = "B", oreFiume = 48, chiavePioggia = "h1";
 function scrAllerta() {
   app.innerHTML = `<main class="scr"><div class="cnt" style="gap:16px">
-    <div class="hello"><img src="logo.png" alt=""><div style="flex:1"><h2>Allerta meteo</h2><div class="sub" style="margin:2px 0 0">Zona B · Savona e riviera centro</div></div><button type="button" class="ib" id="agg" aria-label="Aggiorna">${ic("refresh")}</button></div>
+    <div class="hello"><img src="${LOGO}" alt=""><div style="flex:1"><h2>Allerta meteo</h2><div class="sub" style="margin:2px 0 0">Zona B · Savona e riviera centro</div></div><button type="button" class="ib" id="agg" aria-label="Aggiorna">${ic("refresh")}</button></div>
     <div class="note d">${ic("tel")}<span><b>Pericolo immediato? Chiama il 112.</b> Questa pagina riassume dati pubblici e non è un servizio di allerta: fanno fede AllertaLiguria e la Protezione Civile.</span></div>
     <section class="card" id="c-al"><div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap"><span class="kick">Protezione Civile · ARPAL Liguria</span><span class="hint" id="al-ts">caricamento…</span></div><div id="al-b"></div></section>
     <section class="card" id="c-fi"><span class="kick">Torrente Letimbro</span><b style="font-size:18px">Letimbro a Santuario di Savona</b><div id="fi-b"><span class="hint">Caricamento dati…</span></div></section>
@@ -622,8 +665,8 @@ function scrAllerta() {
     <section class="card"><span class="kick">Canali ufficiali</span><b style="font-size:16px;line-height:22px">Per allerte, ordinanze e strade chiuse fanno fede questi canali</b>
       <a class="rowl" href="${AL.fonte}" target="_blank" rel="noopener"><span><b>AllertaLiguria</b><small>allertaliguria.regione.liguria.it · zona B</small></span>${ic("next")}</a>
       <div class="rowl"><span><b>Protezione civile Comune di Savona</b><small>Canale Telegram ufficiale: cerca «Protezione Civile Savona» su Telegram</small></span></div>
-      <a class="rowl" href="https://www.comune.savona.it" target="_blank" rel="noopener"><span><b>Comune di Savona</b><small>Albo pretorio, ordinanze e pannelli Infocity</small></span>${ic("next")}</a>
-      <a class="rowl" href="https://www.it-alert.gov.it" target="_blank" rel="noopener"><span><b>IT-alert</b><small>Avvisi di emergenza sul telefono</small></span>${ic("next")}</a>
+      <a class="rowl" href="${HS}www.comune.savona.it" target="_blank" rel="noopener"><span><b>Comune di Savona</b><small>Albo pretorio, ordinanze e pannelli Infocity</small></span>${ic("next")}</a>
+      <a class="rowl" href="${HS}www.it-alert.gov.it" target="_blank" rel="noopener"><span><b>IT-alert</b><small>Avvisi di emergenza sul telefono</small></span>${ic("next")}</a>
       <p class="hint" style="margin:0">Il Comitato non dà indicazioni sulla percorribilità delle strade né sulla sicurezza dei luoghi.</p></section>
     <div class="crit"><span class="ic">${ic("emergenza")}</span><div class="hint" style="align-self:center">Segnalazione di criticità: canale non attivo. Si apre quando il Comitato attiva la modalità evento con presidio.</div></div>
     <a class="btn s" href="tel:112">${ic("tel")} Chiama il 112</a>
@@ -701,11 +744,16 @@ async function caricaPioggia() {
 }
 
 /* ---------------- percorsi ---------------- */
+let HASH = "";
+function go(h) { h = String(h || "").replace(/^#/, ""); if (PORT) { HASH = h; route(); window.scrollTo(0, 0); } else location.hash = "#" + h; }
 function route() {
   chiudiModale();
-  const h = location.hash.replace(/^#/, "");
-  const q = new URLSearchParams(location.search).get("modulo");
+  const h = PORT ? HASH : location.hash.replace(/^#/, "");
+  const q = PORT ? null : new URLSearchParams(location.search).get("modulo");
   if (!h && q && FORMS[q]) { location.replace("#modulo/" + q); return; }
+  app.classList.toggle("larga", PORT && (!h || h === "home"));
+  if (PORT && (!h || ["home", "inviate", "allerta", "benvenuto"].includes(h))) { scrPortale(); return; }
+  if (PORT && h === "profilo") { scrPortale(); informativaCompleta(); return; }
   if (!h) { if (!ls.get("visto") && !standalone()) scrBenvenuto(); else scrHome(); return; }
   const [a, b, c] = h.split("/");
   if (a === "home") scrHome();
@@ -717,7 +765,12 @@ function route() {
   else if (a === "profilo") scrProfilo();
   else scrHome();
 }
-window.addEventListener("hashchange", route);
-route();
-if ("serviceWorker" in navigator && location.protocol === "https:") window.addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => { }));
+if (PORT) {
+  document.addEventListener("click", e => { const a = e.target.closest && e.target.closest('a[href^="#"]'); if (!a) return; const h = a.getAttribute("href"); if (h === "#" || a.classList.contains("inf-link") || a.id === "geo-del") return; e.preventDefault(); if (h === "#profilo") { informativaCompleta(); return; } go(h); });
+  document.body.classList.add("port");
+  const avvio = (m) => { HASH = m && FORMS[m] ? "modulo/" + m : ""; route(); };
+  try { if (window.google && google.script && google.script.url) google.script.url.getLocation(l => avvio((l.parameter || {}).modulo)); else avvio(new URLSearchParams(location.search).get("modulo")); } catch (e) { avvio(""); }
+} else { window.addEventListener("hashchange", route); route(); }
+caricaStato();
+if (!PORT && "serviceWorker" in navigator && location.protocol === "https:") window.addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => { }));
 }
