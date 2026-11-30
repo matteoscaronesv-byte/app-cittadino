@@ -257,8 +257,16 @@ function scrBenvenuto() {
   $("#go").onclick = () => { ls.set("visto", 1); go("#home"); };
 }
 
-function prossimiSportelli(n = 2) {
-  const annullati = (CFG.sportelloAnnullati || []).map(String);
+const MAPPA_SPORTELLO = HS + "maps.app.goo.gl/EpW9PSHaKxaRVvhXA";
+/* chiusure dello sportello: date annullate in config.js + avvisi «Sportello» del Direttivo con la data di chiusura */
+function chiusureSportello() {
+  const m = new Map((CFG.sportelloAnnullati || []).map(d => [String(d), null]));
+  ((ls.get("avvisi", null) || {}).avvisi || []).forEach(a => { if (a.chiuso) m.set(String(a.chiuso), a); });
+  return m;
+}
+/* prossimi sportelli (secondo e ultimo martedì, 17-18). Con conChiusi le date chiuse restano nell'elenco con chiuso: true */
+function prossimiSportelli(n = 2, conChiusi = false) {
+  const ch = chiusureSportello();
   const out = [], now = new Date();
   for (let m = 0; m < 14 && out.length < n; m++) {
     const y = now.getFullYear(), mm = now.getMonth() + m, first = new Date(y, mm, 1), mese = first.getMonth();
@@ -266,7 +274,8 @@ function prossimiSportelli(n = 2) {
     [tue[1], tue[tue.length - 1]].forEach(d => {
       const fine = new Date(d); fine.setHours(18, 0, 0, 0);
       const iso = d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
-      if (fine > now && !annullati.includes(iso) && out.length < n && !out.some(x => x.iso === iso)) out.push({ d, iso });
+      const chiuso = ch.has(iso);
+      if (fine > now && (conChiusi || !chiuso) && out.length < n && !out.some(x => x.iso === iso)) out.push({ d, iso, chiuso, avviso: ch.get(iso) || null });
     });
   }
   return out;
@@ -274,14 +283,26 @@ function prossimiSportelli(n = 2) {
 const fmtG = (d, o) => d.toLocaleDateString("it-IT", o);
 
 function sportelloHtml() {
-  const sp = prossimiSportelli(2), s0 = sp[0], s1 = sp[1];
+  const tutti = prossimiSportelli(4, true), s0 = tutti[0];
   if (!s0) return "";
-  return `<section class="spo" aria-label="Sportello del Comitato"><div class="k">SPORTELLO DEL COMITATO · PROSSIMO APPUNTAMENTO</div>
-      <div class="row"><div class="tile"><small>${esc(fmtG(s0.d, { weekday: "short" }).toUpperCase().replace(".", ""))}</small><b>${s0.d.getDate()}</b><small>${esc(fmtG(s0.d, { month: "short" }).toUpperCase().replace(".", ""))}</small></div>
-      <div><b style="font-size:18px;display:block">${esc(fmtG(s0.d, { weekday: "long", day: "numeric", month: "long" }).replace(/^./, c => c.toUpperCase()))}</b><span style="font-size:13px;line-height:18px;display:block">ore 17–18 · Ex 1ª Circoscrizione, accanto al campo «Scaletti» di Lavagnola</span></div></div>
+  const aperti = tutti.filter(x => !x.chiuso), lungo = (d) => fmtG(d, { weekday: "long", day: "numeric", month: "long" });
+  const tile = `<div class="tile"><small>${esc(fmtG(s0.d, { weekday: "short" }).toUpperCase().replace(".", ""))}</small><b>${s0.d.getDate()}</b><small>${esc(fmtG(s0.d, { month: "short" }).toUpperCase().replace(".", ""))}</small></div>`;
+  const dove = `<a href="${MAPPA_SPORTELLO}" target="_blank" rel="noopener">Come arrivare →</a>`;
+  if (s0.chiuso) {
+    const nx = aperti[0], av = s0.avviso;
+    return `<section class="spo chiuso" id="spo-box" aria-label="Sportello del Comitato: chiuso"><div class="k">SPORTELLO DEL COMITATO · CHIUSO</div>
+      <div class="row">${tile}<div><b style="font-size:18px;display:block">${esc(lungo(s0.d).replace(/^./, c => c.toUpperCase()))}: sportello chiuso</b><span style="font-size:13px;line-height:18px;display:block">${esc(av && av.testo ? av.testo : "In questa data lo sportello non si tiene.")}</span></div></div>
+      ${nx ? `<div class="pill">Prossimo sportello aperto: ${esc(lungo(nx.d))}, ore 17–18</div>` : ""}
+      <div class="ft"><span>${av ? `<a href="#avvisi">Avviso del Comitato</a>` : "Comunicazione del Comitato"}</span>${dove}</div></section>`;
+  }
+  const s1 = tutti[1];
+  return `<section class="spo" id="spo-box" aria-label="Sportello del Comitato"><div class="k">SPORTELLO DEL COMITATO · PROSSIMO APPUNTAMENTO</div>
+      <div class="row">${tile}<div><b style="font-size:18px;display:block">${esc(lungo(s0.d).replace(/^./, c => c.toUpperCase()))}</b><span style="font-size:13px;line-height:18px;display:block">ore 17–18 · Ex 1ª Circoscrizione, accanto al campo «Scaletti» di Lavagnola</span></div></div>
       <div class="pill">Il secondo e l'ultimo martedì di ogni mese</div>
-      <div class="ft"><span>${s1 ? "Poi: " + esc(fmtG(s1.d, { weekday: "long", day: "numeric", month: "long" })) : ""}</span><a href="${HS}www.google.com/maps/search/?api=1&query=${encodeURIComponent("Campo sportivo Scaletti Lavagnola Savona")}" target="_blank" rel="noopener">Come arrivare →</a></div></section>`;
+      <div class="ft"><span>${s1 ? "Poi: " + esc(lungo(s1.d)) + (s1.chiuso ? " (chiuso)" : "") : ""}</span>${dove}</div></section>`;
 }
+/* il banner si ridisegna quando arrivano gli avvisi (una chiusura appena pubblicata) */
+function aggiornaSportello() { const b = $("#spo-box"); if (!b) return; const h = sportelloHtml(); if (h && b.outerHTML !== h) b.outerHTML = h; }
 function scrPortale() {
   app.innerHTML = `<main class="scr phome"><div class="cnt">
     <header class="ph-top"><div class="ph-t"><h1>Moduli online<span class="pc-only"> per i cittadini</span></h1><p class="sub"><span class="tel-only">Scrivi al Comitato Lavagnola &amp; limitrofi</span><span class="pc-only">Comitato Territoriale Lavagnola · Santuario · Montemoro · Cantagalletto · Marmorassi e zone collinari</span></p></div>
@@ -291,12 +312,11 @@ function scrPortale() {
       <div class="grid">${ORDINE.map(k => { const F = FORMS[k]; return `<a class="mc ${F.col}" href="#modulo/${k}"><span class="ic">${ic(F.ic)}</span><span><b>${esc(F.tit)}</b><small>${esc(F.sub)}</small></span></a>`; }).join("")}</div></section>
     <aside class="ph-side">${sportelloHtml()}<p class="hint">Puoi compilare i moduli anche con l'aiuto di un componente del Direttivo allo sportello. Per domande: <a href="mailto:${EMAIL}">${EMAIL}</a> · <a href="#profilo">Informativa sui dati</a></p></aside></div>
   </div></main>`;
+  avvisiScarica(false).then(aggiornaSportello);
 }
 function scrHome() {
   const prof = ls.get("profilo", {}) || {};
   const nome = prof.ricorda && prof.nome ? String(prof.nome).split(" ")[0] : "";
-  const sp = prossimiSportelli(2);
-  const s0 = sp[0], s1 = sp[1];
   app.innerHTML = `<main class="scr"><div class="cnt">
     <div class="hello"><img src="${LOGO}" alt=""><div style="flex:1"><h2>Ciao${nome ? " " + esc(nome) : ""}! 👋</h2><div class="sub" style="margin:2px 0 0">Comitato Lavagnola &amp; limitrofi</div></div></div>
     <a class="strip" id="strip" href="#allerta" hidden></a>
@@ -305,16 +325,12 @@ function scrHome() {
       ${ORDINE.map(k => { const F = FORMS[k]; return `<a class="mc ${F.col}" href="#modulo/${k}"><span class="ic">${ic(F.ic)}</span><span><b>${esc(F.tit)}</b><small>${esc(F.sub)}</small></span></a>`; }).join("")}
       <a class="mc c-red" href="#allerta"><span class="ic">${ic("meteo")}</span><span><b>Allerta meteo</b><small>Livelli ARPAL, Letimbro e pioggia</small></span></a>
     </div></section>
-    ${s0 ? `<section class="spo" aria-label="Sportello del Comitato"><div class="k">SPORTELLO DEL COMITATO · PROSSIMO APPUNTAMENTO</div>
-      <div class="row"><div class="tile"><small>${esc(fmtG(s0.d, { weekday: "short" }).toUpperCase().replace(".", ""))}</small><b>${s0.d.getDate()}</b><small>${esc(fmtG(s0.d, { month: "short" }).toUpperCase().replace(".", ""))}</small></div>
-      <div><b style="font-size:18px;display:block">${esc(fmtG(s0.d, { weekday: "long", day: "numeric", month: "long" }).replace(/^./, c => c.toUpperCase()))}</b><span style="font-size:13px;line-height:18px;display:block">ore 17–18 · Ex 1ª Circoscrizione, accanto al campo «Scaletti» di Lavagnola</span></div></div>
-      <div class="pill">Il secondo e l'ultimo martedì di ogni mese</div>
-      <div class="ft"><span>${s1 ? "Poi: " + esc(fmtG(s1.d, { weekday: "long", day: "numeric", month: "long" })) : ""}</span><a href="${HS}www.google.com/maps/search/?api=1&query=${encodeURIComponent("Campo sportivo Scaletti Lavagnola Savona")}" target="_blank" rel="noopener">Come arrivare →</a></div></section>` : ""}
+    ${sportelloHtml()}
     <p class="hint" style="text-align:center">App Cittadino ${VERSIONE} · <a href="#profilo">Informativa e contatti</a></p>
   </div>${nav("#home")}</main>`;
   const ih = $("#inst-home"); if (ih) legaInstalla(ih);
   striscia();
-  avvisiScarica(false).then(() => { const n = avvisiNuovi(), a = $('.nav a[href="#avvisi"] .nav-i'); if (n && a && !a.querySelector(".dot")) a.insertAdjacentHTML("beforeend", `<span class="dot" aria-label="${n} nuovi"></span>`); });
+  avvisiScarica(false).then(() => { aggiornaSportello(); const n = avvisiNuovi(), a = $('.nav a[href="#avvisi"] .nav-i'); if (n && a && !a.querySelector(".dot")) a.insertAdjacentHTML("beforeend", `<span class="dot" aria-label="${n} nuovi"></span>`); });
 }
 
 /* ---------------- moduli ---------------- */
@@ -617,7 +633,13 @@ function avvisiCache() { return ls.get("avvisi", null) || { avvisi: [], t: 0 }; 
 function avvisiNuovi() { const v = new Set(ls.get("avvisiVisti", []) || []); return (avvisiCache().avvisi || []).filter(a => !v.has(a.id)).length; }
 async function avvisiScarica(forza) {
   const c = avvisiCache();
-  if (!API || (!forza && Date.now() - (c.t || 0) < 10 * 60000)) return c;
+  if (!forza && Date.now() - (c.t || 0) < 10 * 60000) return c;
+  if (GSR()) {                                     // Portale: stessa lettura pubblica, tramite google.script.run
+    try { const r = await new Promise((ok, ko) => google.script.run.withSuccessHandler(ok).withFailureHandler(ko).avvisiPortale());
+      if (r && r.ok) { const n = { avvisi: r.avvisi || [], t: Date.now(), agg: r.aggiornato || "" }; ls.set("avvisi", n); return n; } } catch (e) { }
+    return c;
+  }
+  if (!API) return c;
   const ctl = new AbortController(), to = setTimeout(() => ctl.abort(), 15000);
   try {
     const r = await fetch(API + (API.includes("?") ? "&" : "?") + "avvisi=1&t=" + Date.now(), { cache: "no-store", signal: ctl.signal }).then(x => x.json());
