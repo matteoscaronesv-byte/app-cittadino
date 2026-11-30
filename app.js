@@ -650,9 +650,11 @@ async function avvisiScarica(forza) {
 function avvisoCard(a) {
   const [col, bg, ico] = AVV_COL[a.tipo] || AVV_COL.Altro;
   const quando = a.dal ? " · dal " + new Date(a.dal + "T12:00").toLocaleDateString("it-IT", { day: "numeric", month: "long" }) : "";
+  // nella lista: al massimo 3 righe e niente foto; «Leggi tutto» apre la comunicazione completa con le foto
+  const nf = (a.foto || []).length;
   return `<article class="avv${a.evidenza ? " ev" : ""}"><span class="ic" style="background:${bg};color:${col}">${ic(ico)}</span><div>
     <small style="color:${col}">${esc(String(a.tipo || "Comitato").toUpperCase())}${esc(quando)}${a.evidenza ? " · IN EVIDENZA" : ""}</small>
-    <b>${esc(a.titolo)}</b>${a.testo ? (a.testo.length > 280 || (a.testo.match(/\n/g) || []).length > 4 ? `<p class="lungo">${esc(a.testo)}</p><button type="button" class="leggi" aria-expanded="false">Leggi tutto</button>` : `<p>${esc(a.testo)}</p>`) : ""}${(a.foto || []).length ? `<div class="avvf-l">${a.foto.map((f, i) => `<button type="button" class="avvf" data-foto="${esc(f)}" aria-label="Apri la foto ${i + 1} dell'avviso"><img alt="" hidden></button>`).join("")}</div>` : ""}${a.link ? `<a href="${esc(a.link)}" target="_blank" rel="noopener">Approfondisci →</a>` : ""}</div></article>`;
+    <b>${esc(a.titolo)}</b>${a.testo ? `<p class="lungo">${esc(a.testo)}</p>` : ""}<button type="button" class="leggi" data-avv="${esc(a.id)}" data-nf="${nf}" hidden>Leggi tutto</button>${a.link ? `<a href="${esc(a.link)}" target="_blank" rel="noopener">Approfondisci →</a>` : ""}</div></article>`;
 }
 /* foto degli avvisi (2.4.3): l'archivio le dà solo per gli avvisi pubblicati (…/exec?foto=ID); restano in memoria
    e, dove il browser lo permette, nella cache del telefono per vederle anche senza rete */
@@ -673,8 +675,25 @@ async function fotoAvviso(id) {
   })();
   fotoMem.set(id, p); return p;
 }
+/* avviso completo (2.4.5): testo fino a 10.000 caratteri; nella lista si vedono le prime 5 righe */
+function apriAvviso(id) {
+  const a = ((avvisiCache().avvisi) || []).find(x => String(x.id) === String(id)); if (!a) return;
+  const [col] = AVV_COL[a.tipo] || AVV_COL.Altro;
+  const quando = a.dal ? " · dal " + new Date(a.dal + "T12:00").toLocaleDateString("it-IT", { day: "numeric", month: "long" }) : "";
+  const o = modale(`<div class="avv-full"><small style="color:${col}">${esc(String(a.tipo || "Comitato").toUpperCase())}${esc(quando)}</small><h2>${esc(a.titolo)}</h2>
+    ${(a.foto || []).length ? `<div class="avvf-l">${a.foto.map((f, i) => `<button type="button" class="avvf" data-foto="${esc(f)}" aria-label="Apri la foto ${i + 1} dell'avviso"><img alt="" hidden></button>`).join("")}</div>` : ""}
+    <div class="avv-full-t">${esc(a.testo)}</div>${a.link ? `<a href="${esc(a.link)}" target="_blank" rel="noopener">Approfondisci →</a>` : ""}</div>
+    <button type="button" class="btn p" id="avv-full-ok">Chiudi</button>`);
+  o.classList.add("full"); o.querySelector("#avv-full-ok").onclick = chiudiModale; o.onclick = (e) => { if (e.target === o) chiudiModale(); };
+  o.querySelectorAll(".avvf[data-foto]").forEach(b => { const im = b.querySelector("img"); fotoAvviso(b.dataset.foto).then(d => { if (d) { im.src = d; im.hidden = false; b.classList.add("ok"); } else b.classList.add("ko"); });
+    b.onclick = () => { if (im.src) b.classList.toggle("grande"); }; });
+}
 function caricaFotoAvvisi(box) {
-  box.querySelectorAll(".avv .leggi").forEach(b => b.onclick = () => { const p = b.previousElementSibling, ap = p.classList.toggle("aperto"); b.textContent = ap ? "Mostra meno" : "Leggi tutto"; b.setAttribute("aria-expanded", ap ? "true" : "false"); });
+  // «Leggi tutto» solo se il testo supera le 3 righe o se l'avviso ha foto (le foto si vedono solo aprendo la comunicazione)
+  box.querySelectorAll(".avv .leggi").forEach(b => { const p = b.previousElementSibling, nf = +b.dataset.nf || 0;
+    const oltre = !!(p && p.classList.contains("lungo") && p.scrollHeight > p.clientHeight + 2);
+    b.hidden = !oltre && !nf; b.textContent = (oltre ? "Leggi tutto" : "Apri la comunicazione") + (nf ? ` · ${nf} foto` : "");
+    b.onclick = () => apriAvviso(b.dataset.avv); });
   box.querySelectorAll(".avvf[data-foto]").forEach(b => {
     const id = b.dataset.foto, im = b.querySelector("img");
     fotoAvviso(id).then(d => { if (d) { im.src = d; im.hidden = false; b.classList.add("ok"); } else b.classList.add("ko"); });
