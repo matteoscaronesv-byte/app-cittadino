@@ -652,7 +652,37 @@ function avvisoCard(a) {
   const quando = a.dal ? " · dal " + new Date(a.dal + "T12:00").toLocaleDateString("it-IT", { day: "numeric", month: "long" }) : "";
   return `<article class="avv${a.evidenza ? " ev" : ""}"><span class="ic" style="background:${bg};color:${col}">${ic(ico)}</span><div>
     <small style="color:${col}">${esc(String(a.tipo || "Comitato").toUpperCase())}${esc(quando)}${a.evidenza ? " · IN EVIDENZA" : ""}</small>
-    <b>${esc(a.titolo)}</b>${a.testo ? `<p>${esc(a.testo)}</p>` : ""}${a.link ? `<a href="${esc(a.link)}" target="_blank" rel="noopener">Approfondisci →</a>` : ""}</div></article>`;
+    <b>${esc(a.titolo)}</b>${a.testo ? (a.testo.length > 280 || (a.testo.match(/\n/g) || []).length > 4 ? `<p class="lungo">${esc(a.testo)}</p><button type="button" class="leggi" aria-expanded="false">Leggi tutto</button>` : `<p>${esc(a.testo)}</p>`) : ""}${(a.foto || []).length ? `<div class="avvf-l">${a.foto.map((f, i) => `<button type="button" class="avvf" data-foto="${esc(f)}" aria-label="Apri la foto ${i + 1} dell'avviso"><img alt="" hidden></button>`).join("")}</div>` : ""}${a.link ? `<a href="${esc(a.link)}" target="_blank" rel="noopener">Approfondisci →</a>` : ""}</div></article>`;
+}
+/* foto degli avvisi (2.4.3): l'archivio le dà solo per gli avvisi pubblicati (…/exec?foto=ID); restano in memoria
+   e, dove il browser lo permette, nella cache del telefono per vederle anche senza rete */
+const fotoMem = new Map();
+async function fotoAvviso(id) {
+  if (fotoMem.has(id)) return fotoMem.get(id);
+  const chiave = "/__avviso_foto/" + encodeURIComponent(id);
+  const p = (async () => {
+    try { const c = await caches.open("avvisi-foto"), r = await c.match(chiave); if (r) return await r.text(); } catch (e) { }
+    let r = null;
+    try {
+      if (GSR()) r = await new Promise((ok, ko) => google.script.run.withSuccessHandler(ok).withFailureHandler(ko).avvisoFotoPortale(id));
+      else if (API) r = await fetch(API + (API.includes("?") ? "&" : "?") + "foto=" + encodeURIComponent(id), { cache: "no-store" }).then(x => x.json());
+    } catch (e) { }
+    const d = r && r.ok && /^data:image\/(jpeg|png);base64,/.test(r.data || "") ? r.data : "";
+    if (d) { try { const c = await caches.open("avvisi-foto"); await c.put(chiave, new Response(d)); } catch (e) { } } else fotoMem.delete(id);
+    return d;
+  })();
+  fotoMem.set(id, p); return p;
+}
+function caricaFotoAvvisi(box) {
+  box.querySelectorAll(".avv .leggi").forEach(b => b.onclick = () => { const p = b.previousElementSibling, ap = p.classList.toggle("aperto"); b.textContent = ap ? "Mostra meno" : "Leggi tutto"; b.setAttribute("aria-expanded", ap ? "true" : "false"); });
+  box.querySelectorAll(".avvf[data-foto]").forEach(b => {
+    const id = b.dataset.foto, im = b.querySelector("img");
+    fotoAvviso(id).then(d => { if (d) { im.src = d; im.hidden = false; b.classList.add("ok"); } else b.classList.add("ko"); });
+    b.onclick = () => { if (!im.src) return; const o = modale(`<img class="avvf-big" src="${im.src}" alt="Foto dell'avviso"><button type="button" class="btn p" id="avvf-ok">Chiudi</button>`); o.querySelector("#avvf-ok").onclick = chiudiModale; o.onclick = (e) => { if (e.target === o) chiudiModale(); }; };
+  });
+  // la cache delle foto tiene solo quelle degli avvisi ancora pubblicati
+  try { const vive = new Set(((avvisiCache().avvisi) || []).flatMap(a => a.foto || []).map(f => "/__avviso_foto/" + encodeURIComponent(f)));
+    caches.open("avvisi-foto").then(c => c.keys().then(ks => ks.forEach(k => { const u = new URL(k.url).pathname; if (!vive.has(u)) c.delete(k); }))).catch(() => { }); } catch (e) { }
 }
 function scrAvvisi() {
   app.innerHTML = `<main class="scr"><div class="cnt">
@@ -666,6 +696,7 @@ function scrAvvisi() {
     const sp = prossimiSportelli(1)[0];
     const spo = sp ? `<article class="avv"><span class="ic" style="background:#f1f2f4;color:#4b5563">${ic("info")}</span><div><small style="color:#4b5563">SPORTELLO · CALENDARIO</small><b>Prossimo sportello: ${esc(fmtG(sp.d, { weekday: "long", day: "numeric", month: "long" }))}</b><p>Ore 17–18, Ex 1ª Circoscrizione. Il secondo e l'ultimo martedì di ogni mese.</p></div></article>` : "";
     $("#avv-l").innerHTML = (L.length ? L.map(avvisoCard).join("") : `<p class="hint">${rete === false ? "Nessun avviso scaricato: controlla la connessione." : "In questo momento il Comitato non ha avvisi."}</p>`) + spo;
+    caricaFotoAvvisi($("#avv-l"));
     if (c.t) $("#avv-n").textContent = "Aggiornati il " + new Date(c.t).toLocaleString("it-IT", { day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit" }) + ". Gli avvisi li pubblica il Direttivo; l'allerta arriva da AllertaLiguria.";
     ls.set("avvisiVisti", (c.avvisi || []).map(a => a.id));
   };
