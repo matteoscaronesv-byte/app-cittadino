@@ -34,6 +34,7 @@ const P = {
   back: '<path d="m15 18-6-6 6-6"/>', next: '<path d="m9 18 6-6-6-6"/>', info: '<circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/>',
   home: '<path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M9 22V12h6v10"/>',
   list: '<rect width="8" height="4" x="8" y="2" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="M12 11h4"/><path d="M12 16h4"/><path d="M8 11h.01"/><path d="M8 16h.01"/>',
+  avvisi: '<path d="m3 11 18-5v12L3 14v-3z"/><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6"/>',
   meteo: '<path d="M20 16.2A4.5 4.5 0 0 0 17.5 8h-1.8A7 7 0 1 0 4 14.9"/><path d="M16 14v6"/><path d="M8 14v6"/><path d="M12 16v6"/>',
   user: '<path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>',
   segnala: '<path d="m3 11 18-5v12L3 14v-3z"/><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6"/>',
@@ -205,8 +206,9 @@ function topbar(titolo, back, azione) {
   return `<header class="top">${back ? `<a class="ib" href="${back}" aria-label="Indietro">${ic("back")}</a>` : `<span class="ib"></span>`}<h1>${esc(titolo)}</h1>${azione || '<span class="ib"></span>'}</header>`;
 }
 function nav(on) {
-  const it = [["home", "Home", "#home"], ["list", "Inviate", "#inviate"], ["meteo", "Allerta", "#allerta"], ["user", "Profilo", "#profilo"]];
-  return `<nav class="nav" aria-label="Menu">${it.map(([i, l, h]) => `<a href="${h}" class="${h === on ? "on" : ""}" ${h === on ? 'aria-current="page"' : ""}>${ic(i)}${l}</a>`).join("")}</nav>`;
+  const it = [["home", "Home", "#home"], ["list", "Inviate", "#inviate"], ["meteo", "Allerta", "#allerta"], ["avvisi", "Avvisi", "#avvisi"], ["user", "Profilo", "#profilo"]];
+  const nuovi = avvisiNuovi();
+  return `<nav class="nav" aria-label="Menu">${it.map(([i, l, h]) => `<a href="${h}" class="${h === on ? "on" : ""}" ${h === on ? 'aria-current="page"' : ""}><span class="nav-i">${ic(i)}${h === "#avvisi" && nuovi && on !== "#avvisi" ? `<span class="dot" aria-label="${nuovi} nuovi"></span>` : ""}</span>${l}</a>`).join("")}</nav>`;
 }
 function modale(html) {
   chiudiModale();
@@ -303,8 +305,6 @@ function scrHome() {
       ${ORDINE.map(k => { const F = FORMS[k]; return `<a class="mc ${F.col}" href="#modulo/${k}"><span class="ic">${ic(F.ic)}</span><span><b>${esc(F.tit)}</b><small>${esc(F.sub)}</small></span></a>`; }).join("")}
       <a class="mc c-red" href="#allerta"><span class="ic">${ic("meteo")}</span><span><b>Allerta meteo</b><small>Livelli ARPAL, Letimbro e pioggia</small></span></a>
     </div></section>
-    <section class="crit"><span class="ic">${ic("emergenza")}</span><div><b style="font-size:15px">Criticità sul territorio</b><div class="hint" style="margin-top:3px">Canale non attivo. Si apre solo durante allerte ed eventi, quando il Comitato è in presidio. In caso di pericolo chiama il <a href="tel:112">112</a>.</div>
-      <a href="#allerta" style="font-size:13px;font-weight:600;display:inline-block;margin-top:6px">Canali ufficiali →</a></div></section>
     ${s0 ? `<section class="spo" aria-label="Sportello del Comitato"><div class="k">SPORTELLO DEL COMITATO · PROSSIMO APPUNTAMENTO</div>
       <div class="row"><div class="tile"><small>${esc(fmtG(s0.d, { weekday: "short" }).toUpperCase().replace(".", ""))}</small><b>${s0.d.getDate()}</b><small>${esc(fmtG(s0.d, { month: "short" }).toUpperCase().replace(".", ""))}</small></div>
       <div><b style="font-size:18px;display:block">${esc(fmtG(s0.d, { weekday: "long", day: "numeric", month: "long" }).replace(/^./, c => c.toUpperCase()))}</b><span style="font-size:13px;line-height:18px;display:block">ore 17–18 · Ex 1ª Circoscrizione, accanto al campo «Scaletti» di Lavagnola</span></div></div>
@@ -314,6 +314,7 @@ function scrHome() {
   </div>${nav("#home")}</main>`;
   const ih = $("#inst-home"); if (ih) legaInstalla(ih);
   striscia();
+  avvisiScarica(false).then(() => { const n = avvisiNuovi(), a = $('.nav a[href="#avvisi"] .nav-i'); if (n && a && !a.querySelector(".dot")) a.insertAdjacentHTML("beforeend", `<span class="dot" aria-label="${n} nuovi"></span>`); });
 }
 
 /* ---------------- moduli ---------------- */
@@ -463,8 +464,9 @@ async function aggiungiFile(files) {
     if (st.atts.length >= MAX_FOTO) { toast(`Massimo ${MAX_FOTO} file.`); break; }
     const base = file.name.replace(/\.[^.]+$/, "");
     try {
-      if (/^image\//.test(file.type) && !/heic|heif/i.test(file.type)) st.atts.push({ kind: "image", name: base + ".jpg", mime: "image/jpeg", title: base, desc: "", data: await riduci(file) });
-      else if (/^application\/pdf$/.test(file.type) || /^image\//.test(file.type)) {
+      const tipoF = String(file.type || "").toLowerCase(), immagine = tipoF.indexOf("image/") === 0;   /* niente doppia barra nelle espressioni: Apps Script taglierebbe la riga */
+      if (immagine && !/heic|heif/.test(tipoF)) st.atts.push({ kind: "image", name: base + ".jpg", mime: "image/jpeg", title: base, desc: "", data: await riduci(file) });
+      else if (tipoF === "application/pdf" || immagine) {
         const b64 = await new Promise((r, j) => { const fr = new FileReader(); fr.onload = () => r(String(fr.result).split(",")[1]); fr.onerror = j; fr.readAsDataURL(file); });
         st.atts.push({ kind: "file", name: file.name, mime: file.type || "application/pdf", title: base, desc: "", b64 });
       } else toast("Tipo di file non ammesso: puoi allegare foto o PDF.");
@@ -608,6 +610,51 @@ function scrProfilo() {
   };
 }
 
+
+/* ---------------- avvisi del Comitato: li pubblica il Direttivo, si leggono dall'archivio (…/exec?avvisi=1) ---------------- */
+const AVV_COL = { Comitato: ["#2563eb", "#e6eefc", "avvisi"], Assemblea: ["#2563eb", "#e6eefc", "adesione"], Sportello: ["#4b5563", "#f1f2f4", "info"], Lavori: ["#6d4ed8", "#eeeafd", "segnala"], "Viabilità": ["#b45309", "#fdf1e3", "loc"], Altro: ["#4b5563", "#f1f2f4", "avvisi"] };
+function avvisiCache() { return ls.get("avvisi", null) || { avvisi: [], t: 0 }; }
+function avvisiNuovi() { const v = new Set(ls.get("avvisiVisti", []) || []); return (avvisiCache().avvisi || []).filter(a => !v.has(a.id)).length; }
+async function avvisiScarica(forza) {
+  const c = avvisiCache();
+  if (!API || (!forza && Date.now() - (c.t || 0) < 10 * 60000)) return c;
+  const ctl = new AbortController(), to = setTimeout(() => ctl.abort(), 15000);
+  try {
+    const r = await fetch(API + (API.includes("?") ? "&" : "?") + "avvisi=1&t=" + Date.now(), { cache: "no-store", signal: ctl.signal }).then(x => x.json());
+    if (r && r.ok) { const n = { avvisi: r.avvisi || [], t: Date.now(), agg: r.aggiornato || "" }; ls.set("avvisi", n); return n; }
+  } catch (e) { } finally { clearTimeout(to); }
+  return c;
+}
+function avvisoCard(a) {
+  const [col, bg, ico] = AVV_COL[a.tipo] || AVV_COL.Altro;
+  const quando = a.dal ? " · dal " + new Date(a.dal + "T12:00").toLocaleDateString("it-IT", { day: "numeric", month: "long" }) : "";
+  return `<article class="avv${a.evidenza ? " ev" : ""}"><span class="ic" style="background:${bg};color:${col}">${ic(ico)}</span><div>
+    <small style="color:${col}">${esc(String(a.tipo || "Comitato").toUpperCase())}${esc(quando)}${a.evidenza ? " · IN EVIDENZA" : ""}</small>
+    <b>${esc(a.titolo)}</b>${a.testo ? `<p>${esc(a.testo)}</p>` : ""}${a.link ? `<a href="${esc(a.link)}" target="_blank" rel="noopener">Approfondisci →</a>` : ""}</div></article>`;
+}
+function scrAvvisi() {
+  app.innerHTML = `<main class="scr"><div class="cnt">
+    <div class="hello"><div style="flex:1"><h2>Avvisi</h2><div class="sub" style="margin:2px 0 0">Avvisi pubblicati dal Direttivo del Comitato e allerta meteo per la zona B.</div></div>
+      <button type="button" class="ib" id="avv-agg" aria-label="Aggiorna">${ic("refresh")}</button></div>
+    <div id="avv-al"></div><div id="avv-l" class="avvl"><p class="hint">Caricamento…</p></div>
+    <p class="hint" id="avv-n">Gli avvisi si aggiornano quando apri questa pagina (serve la connessione); senza rete vedi gli ultimi scaricati.</p>
+  </div>${nav("#avvisi")}</main>`;
+  const disegna = (c, rete) => {
+    const L = (c.avvisi || []).slice().sort((x, y) => (y.evidenza ? 1 : 0) - (x.evidenza ? 1 : 0) || String(y.dal || "").localeCompare(String(x.dal || "")));
+    const sp = prossimiSportelli(1)[0];
+    const spo = sp ? `<article class="avv"><span class="ic" style="background:#f1f2f4;color:#4b5563">${ic("info")}</span><div><small style="color:#4b5563">SPORTELLO · CALENDARIO</small><b>Prossimo sportello: ${esc(fmtG(sp.d, { weekday: "long", day: "numeric", month: "long" }))}</b><p>Ore 17–18, Ex 1ª Circoscrizione. Il secondo e l'ultimo martedì di ogni mese.</p></div></article>` : "";
+    $("#avv-l").innerHTML = (L.length ? L.map(avvisoCard).join("") : `<p class="hint">${rete === false ? "Nessun avviso scaricato: controlla la connessione." : "In questo momento il Comitato non ha avvisi."}</p>`) + spo;
+    if (c.t) $("#avv-n").textContent = "Aggiornati il " + new Date(c.t).toLocaleString("it-IT", { day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit" }) + ". Gli avvisi li pubblica il Direttivo; l'allerta arriva da AllertaLiguria.";
+    ls.set("avvisiVisti", (c.avvisi || []).map(a => a.id));
+  };
+  disegna(avvisiCache());
+  const carica = async (forza) => { const prima = avvisiCache().t; const c = await avvisiScarica(forza); if ($("#avv-l")) disegna(c, c.t !== prima || !forza ? undefined : false); };
+  $("#avv-agg").onclick = () => carica(true);
+  carica(true);
+  // allerta in corso (dati AllertaLiguria già usati dalla striscia della Home)
+  allertaDati().then(d => { const lv = (d.zone.B || {}).livello, b = $("#avv-al"); if (!b || !lv || lv === "verde") return;
+    b.innerHTML = `<a class="avv al" href="#allerta"><span class="ic" style="background:#fdf1e3;color:#ea580c">${ic("meteo")}</span><div><small style="color:#ea580c">ALLERTA METEO · ZONA B</small><b>Allerta ${esc(AGG[lv] || lv)}</b><p>Livelli, Letimbro e pioggia nella sezione Allerta. Fa fede AllertaLiguria.</p></div></a>`; }).catch(() => { });
+}
 /* ---------------- allerta: ARPAL (zona B), Letimbro a Santuario, pioggia OMIRL ---------------- */
 const AL = { proxy: CFG.allertaProxy || "", fiumi: CFG.fiumiApi || "https://fiumi-liguria.matteo156.workers.dev/api", fonte: "https://allertaliguria.regione.liguria.it/" };
 const ZN = { A: ["Ponente", "Imperiese e ponente savonese"], B: ["Savona-Genova", "Savonese e riviera centro (Savona, Varazze, Genova)"], C: ["Levante", "Levante e Spezzino"], D: ["Val Bormida", "Entroterra di ponente e Val Bormida"], E: ["Entroterra E", "Entroterra di levante"] };
@@ -668,7 +715,6 @@ function scrAllerta() {
       <a class="rowl" href="${HS}www.comune.savona.it" target="_blank" rel="noopener"><span><b>Comune di Savona</b><small>Albo pretorio, ordinanze e pannelli Infocity</small></span>${ic("next")}</a>
       <a class="rowl" href="${HS}www.it-alert.gov.it" target="_blank" rel="noopener"><span><b>IT-alert</b><small>Avvisi di emergenza sul telefono</small></span>${ic("next")}</a>
       <p class="hint" style="margin:0">Il Comitato non dà indicazioni sulla percorribilità delle strade né sulla sicurezza dei luoghi.</p></section>
-    <div class="crit"><span class="ic">${ic("emergenza")}</span><div class="hint" style="align-self:center">Segnalazione di criticità: canale non attivo. Si apre quando il Comitato attiva la modalità evento con presidio.</div></div>
     <a class="btn s" href="tel:112">${ic("tel")} Chiama il 112</a>
   </div>${nav("#allerta")}</main>`;
   $("#agg").onclick = () => { cacheAl = null; caricaAllerta(); };
@@ -762,6 +808,7 @@ function route() {
   else if (a === "ok") scrOk();
   else if (a === "inviate") scrInviate();
   else if (a === "allerta") scrAllerta();
+  else if (a === "avvisi") scrAvvisi();
   else if (a === "profilo") scrProfilo();
   else scrHome();
 }
