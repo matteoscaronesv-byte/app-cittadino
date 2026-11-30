@@ -264,42 +264,47 @@ function chiusureSportello() {
   ((ls.get("avvisi", null) || {}).avvisi || []).forEach(a => { if (a.chiuso) m.set(String(a.chiuso), a); });
   return m;
 }
-/* prossimi sportelli (secondo e ultimo martedì, 17-18). Con conChiusi le date chiuse restano nell'elenco con chiuso: true */
+/* prossimi sportelli (secondo e ultimo martedì, 17-18). Con conChiusi le date chiuse restano nell'elenco con chiuso: true.
+   2.4.7: se l'avviso del Direttivo sposta lo sportello, la nuova data entra nell'elenco (recupero: data originale, ora: orario) */
+const oraFine = (ora) => { const m = String(ora || "").match(/(\d{1,2})(?:[.:](\d{2}))?\s*$/); return m ? [+m[1], +(m[2] || 0)] : [18, 0]; };
 function prossimiSportelli(n = 2, conChiusi = false) {
   const ch = chiusureSportello();
-  const out = [], now = new Date();
-  for (let m = 0; m < 14 && out.length < n; m++) {
+  const out = [], now = new Date(), isoD = (d) => d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+  for (let m = 0; m < 14 && out.length < n + 4; m++) {
     const y = now.getFullYear(), mm = now.getMonth() + m, first = new Date(y, mm, 1), mese = first.getMonth();
     const tue = []; for (let d = new Date(first); d.getMonth() === mese; d.setDate(d.getDate() + 1)) if (d.getDay() === 2) tue.push(new Date(d));
     [tue[1], tue[tue.length - 1]].forEach(d => {
       const fine = new Date(d); fine.setHours(18, 0, 0, 0);
-      const iso = d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
-      const chiuso = ch.has(iso);
-      if (fine > now && (conChiusi || !chiuso) && out.length < n && !out.some(x => x.iso === iso)) out.push({ d, iso, chiuso, avviso: ch.get(iso) || null });
+      const iso = isoD(d), chiuso = ch.has(iso), av = ch.get(iso) || null;
+      if (fine > now && (conChiusi || !chiuso) && !out.some(x => x.iso === iso)) out.push({ d, iso, chiuso, avviso: av, spostatoA: chiuso && av && av.spostato ? av.spostato : "" });
     });
   }
-  return out;
+  ch.forEach((av, iso) => { if (!av || !av.spostato) return;
+    const d = new Date(av.spostato + "T12:00"), [h, mi] = oraFine(av.ora), fine = new Date(d); fine.setHours(h, mi, 0, 0);
+    if (fine > now && !out.some(x => x.iso === av.spostato && !x.chiuso)) out.push({ d: new Date(av.spostato + "T00:00"), iso: av.spostato, chiuso: false, avviso: av, recupero: iso, ora: av.ora || "" }); });
+  return out.sort((x, y) => x.d - y.d).slice(0, n);
 }
 const fmtG = (d, o) => d.toLocaleDateString("it-IT", o);
 
 function sportelloHtml() {
   const tutti = prossimiSportelli(4, true), s0 = tutti[0];
   if (!s0) return "";
-  const aperti = tutti.filter(x => !x.chiuso), lungo = (d) => fmtG(d, { weekday: "long", day: "numeric", month: "long" });
+  const aperti = tutti.filter(x => !x.chiuso), lungo = (d) => fmtG(d, { weekday: "long", day: "numeric", month: "long" }), Mai = (t) => t.replace(/^./, c => c.toUpperCase());
+  const lungoIso = (iso) => lungo(new Date(iso + "T12:00")), orario = (x) => "ore " + (x.ora || "17–18");
   const tile = `<div class="tile"><small>${esc(fmtG(s0.d, { weekday: "short" }).toUpperCase().replace(".", ""))}</small><b>${s0.d.getDate()}</b><small>${esc(fmtG(s0.d, { month: "short" }).toUpperCase().replace(".", ""))}</small></div>`;
   const dove = `<a href="${MAPPA_SPORTELLO}" target="_blank" rel="noopener">Come arrivare →</a>`;
   if (s0.chiuso) {
-    const nx = aperti[0], av = s0.avviso;
-    return `<section class="spo chiuso" id="spo-box" aria-label="Sportello del Comitato: chiuso"><div class="k">SPORTELLO DEL COMITATO · CHIUSO</div>
-      <div class="row">${tile}<div><b style="font-size:18px;display:block">${esc(lungo(s0.d).replace(/^./, c => c.toUpperCase()))}: sportello chiuso</b><span style="font-size:13px;line-height:18px;display:block">${esc(av && av.testo ? av.testo : "In questa data lo sportello non si tiene.")}</span></div></div>
-      ${nx ? `<div class="pill">Prossimo sportello aperto: ${esc(lungo(nx.d))}, ore 17–18</div>` : ""}
+    const nx = aperti[0], av = s0.avviso, sp = s0.spostatoA;
+    return `<section class="spo chiuso" id="spo-box" aria-label="Sportello del Comitato: ${sp ? "spostato" : "chiuso"}"><div class="k">SPORTELLO DEL COMITATO · ${sp ? "SPOSTATO" : "CHIUSO"}</div>
+      <div class="row">${tile}<div><b style="font-size:18px;display:block">${esc(Mai(lungo(s0.d)))}: sportello ${sp ? "spostato" : "chiuso"}</b><span style="font-size:13px;line-height:18px;display:block">${esc(av && av.testo ? av.testo : sp ? "Lo sportello di questa data si tiene in un altro giorno." : "In questa data lo sportello non si tiene.")}</span></div></div>
+      ${sp ? `<div class="pill">Nuova data: ${esc(lungoIso(sp))}, ${esc("ore " + (av.ora || "17–18"))}</div>` : nx ? `<div class="pill">Prossimo sportello aperto: ${esc(lungo(nx.d))}, ${esc(orario(nx))}</div>` : ""}
       <div class="ft"><span>${av ? `<a href="#avvisi">Avviso del Comitato</a>` : "Comunicazione del Comitato"}</span>${dove}</div></section>`;
   }
   const s1 = tutti[1];
-  return `<section class="spo" id="spo-box" aria-label="Sportello del Comitato"><div class="k">SPORTELLO DEL COMITATO · PROSSIMO APPUNTAMENTO</div>
-      <div class="row">${tile}<div><b style="font-size:18px;display:block">${esc(lungo(s0.d).replace(/^./, c => c.toUpperCase()))}</b><span style="font-size:13px;line-height:18px;display:block">ore 17–18 · Ex 1ª Circoscrizione, accanto al campo «Scaletti» di Lavagnola</span></div></div>
-      <div class="pill">Il secondo e l'ultimo martedì di ogni mese</div>
-      <div class="ft"><span>${s1 ? "Poi: " + esc(lungo(s1.d)) + (s1.chiuso ? " (chiuso)" : "") : ""}</span>${dove}</div></section>`;
+  return `<section class="spo" id="spo-box" aria-label="Sportello del Comitato"><div class="k">SPORTELLO DEL COMITATO · ${s0.recupero ? "NUOVA DATA" : "PROSSIMO APPUNTAMENTO"}</div>
+      <div class="row">${tile}<div><b style="font-size:18px;display:block">${esc(Mai(lungo(s0.d)))}</b><span style="font-size:13px;line-height:18px;display:block">${esc(orario(s0))} · Ex 1ª Circoscrizione, accanto al campo «Scaletti» di Lavagnola</span></div></div>
+      <div class="pill">${s0.recupero ? "Al posto di " + esc(lungoIso(s0.recupero)) : "Il secondo e l'ultimo martedì di ogni mese"}</div>
+      <div class="ft"><span>${s1 ? "Poi: " + esc(lungo(s1.d)) + (s1.chiuso ? (s1.spostatoA ? " (spostato)" : " (chiuso)") : "") : ""}</span>${dove}</div></section>`;
 }
 /* il banner si ridisegna quando arrivano gli avvisi (una chiusura appena pubblicata) */
 function aggiornaSportello() { const b = $("#spo-box"); if (!b) return; const h = sportelloHtml(); if (h && b.outerHTML !== h) b.outerHTML = h; }
@@ -713,7 +718,7 @@ function scrAvvisi() {
   const disegna = (c, rete) => {
     const L = (c.avvisi || []).slice().sort((x, y) => (y.evidenza ? 1 : 0) - (x.evidenza ? 1 : 0) || String(y.dal || "").localeCompare(String(x.dal || "")));
     const sp = prossimiSportelli(1)[0];
-    const spo = sp ? `<article class="avv"><span class="ic" style="background:#f1f2f4;color:#4b5563">${ic("info")}</span><div><small style="color:#4b5563">SPORTELLO · CALENDARIO</small><b>Prossimo sportello: ${esc(fmtG(sp.d, { weekday: "long", day: "numeric", month: "long" }))}</b><p>Ore 17–18, Ex 1ª Circoscrizione. Il secondo e l'ultimo martedì di ogni mese.</p></div></article>` : "";
+    const spo = sp ? `<article class="avv"><span class="ic" style="background:#f1f2f4;color:#4b5563">${ic("info")}</span><div><small style="color:#4b5563">SPORTELLO · CALENDARIO</small><b>Prossimo sportello: ${esc(fmtG(sp.d, { weekday: "long", day: "numeric", month: "long" }))}</b><p>${esc("Ore " + (sp.ora || "17–18"))}, Ex 1ª Circoscrizione. ${sp.recupero ? esc("Data spostata: al posto di " + fmtG(new Date(sp.recupero + "T12:00"), { weekday: "long", day: "numeric", month: "long" }) + ".") : "Il secondo e l'ultimo martedì di ogni mese."}</p></div></article>` : "";
     $("#avv-l").innerHTML = (L.length ? L.map(avvisoCard).join("") : `<p class="hint">${rete === false ? "Nessun avviso scaricato: controlla la connessione." : "In questo momento il Comitato non ha avvisi."}</p>`) + spo;
     caricaFotoAvvisi($("#avv-l"));
     if (c.t) $("#avv-n").textContent = "Aggiornati il " + new Date(c.t).toLocaleString("it-IT", { day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit" }) + ". Gli avvisi li pubblica il Direttivo; l'allerta arriva da AllertaLiguria.";
