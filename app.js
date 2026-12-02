@@ -311,13 +311,38 @@ function aggiornaSportello() { const b = $("#spo-box"); if (!b) return; const h 
 function scrPortale() {
   app.innerHTML = `<main class="scr phome"><div class="cnt">
     <header class="ph-top"><div class="ph-t"><h1>Moduli online<span class="pc-only"> per i cittadini</span></h1><p class="sub"><span class="tel-only">Scrivi al Comitato Lavagnola &amp; limitrofi</span><span class="pc-only">Comitato Territoriale Lavagnola · Santuario · Montemoro · Cantagalletto · Marmorassi e zone collinari</span></p></div>
-      <img class="ph-logo" src="${LOGO}" alt="Logo del Comitato Territoriale Lavagnola e limitrofi"><span class="ph-tag pc-only">Portale del Comitato</span></header>
+      <img class="ph-logo" src="${LOGO}" alt="Logo del Comitato Territoriale Lavagnola e limitrofi"><div class="ph-ora pc-only" aria-live="off"><b id="ph-ora"></b><span id="ph-data"></span></div></header>
+    <p class="ph-dt tel-only" id="ph-dt"></p>
     <div class="ph-body"><section class="ph-mod" aria-label="Moduli"><div class="lbl">Cosa vuoi comunicare al Comitato?</div>
       <p class="sub pc-only" style="margin:0">Ogni modulo riceve un numero di registrazione e una ricevuta via e-mail; il Comitato risponde di norma entro 15 giorni.</p>
       <div class="grid">${ORDINE.map(k => { const F = FORMS[k]; return `<a class="mc ${F.col}" href="#modulo/${k}"><span class="ic">${ic(F.ic)}</span><span><b>${esc(F.tit)}</b><small>${esc(F.sub)}</small></span></a>`; }).join("")}</div></section>
-    <aside class="ph-side">${sportelloHtml()}<p class="hint">Puoi compilare i moduli anche con l'aiuto di un componente del Direttivo allo sportello. Per domande: <a href="mailto:${EMAIL}">${EMAIL}</a> · <a href="#profilo">Informativa sui dati</a></p></aside></div>
+    <aside class="ph-side">${sportelloHtml()}${bannerAvvisiHtml()}${bannerAppHtml()}<p class="hint">Puoi compilare i moduli anche con l'aiuto di un componente del Direttivo allo sportello. Per domande: <a href="mailto:${EMAIL}">${EMAIL}</a> · <a href="#profilo">Informativa sui dati</a></p></aside></div>
   </div></main>`;
-  avvisiScarica(false).then(aggiornaSportello);
+  orologioPortale();
+  avvisiScarica(false).then(() => { aggiornaSportello(); const b = $("#ph-avv"); if (b) b.outerHTML = bannerAvvisiHtml(); });
+}
+/* Portale (2.4.9): ora e data, banner degli avvisi (apre il portale avvisi) e banner dell'App Cittadino con il QR */
+let orologioT = 0;
+function orologioPortale() {
+  const tick = () => { const o = $("#ph-ora"), d = $("#ph-data"), t = $("#ph-dt"); if (!o && !t) { clearInterval(orologioT); orologioT = 0; return; }
+    const n = new Date(), ora = n.toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit" }), g = n.toLocaleDateString("it-IT", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+    if (o) o.textContent = ora; if (d) d.textContent = g.charAt(0).toUpperCase() + g.slice(1);
+    if (t) { const gt = n.toLocaleDateString("it-IT", { weekday: "long", day: "numeric", month: "long" }); t.textContent = gt.charAt(0).toUpperCase() + gt.slice(1) + " · " + ora; } };
+  tick(); if (!orologioT) orologioT = setInterval(tick, 20000);
+}
+function bannerAvvisiHtml() {
+  const L = ((avvisiCache().avvisi) || []).slice().sort((a, b) => (b.evidenza ? 1 : 0) - (a.evidenza ? 1 : 0) || String(b.dal || "").localeCompare(String(a.dal || "")));
+  const url = window.AVVISI_URL || "avvisi-comitato.html";
+  return `<section class="pban" id="ph-avv" aria-label="Avvisi del Comitato"><div class="pban-k"><b>AVVISI DEL COMITATO</b>${L.length ? `<span>${L.length} in corso</span>` : ""}</div>
+    ${L.length ? `<ul>${L.slice(0, 3).map(a => `<li><i style="background:${(AVV_COL[a.tipo] || AVV_COL.Altro)[0]}"></i>${esc(a.titolo)}</li>`).join("")}</ul>` : `<p>Nessun avviso in corso.</p>`}
+    <a class="pban-b" href="${esc(url)}" target="_blank" rel="noopener">Apri gli avvisi →</a></section>`;
+}
+function bannerAppHtml() {
+  const app = window.APP_URL_PUB || "https://matteoscaronesv-byte.github.io/app-cittadino/", qr = window.APP_QR || "";
+  return `<section class="pban papp" aria-label="App Cittadino">${qr ? `<div class="pqr pc-only"><img src="${qr}" alt="Codice QR per scaricare l'App Cittadino"><img class="pqr-l" src="${LOGO}" alt=""></div>` : ""}
+    <div class="papp-t"><div class="papp-m"><img src="${LOGO}" alt=""><b>App Cittadino</b></div>
+    <p><span class="pc-only">Moduli, avvisi e allerta meteo sul telefono. Inquadra il codice con la fotocamera.</span><span class="tel-only">Moduli, avvisi e allerta meteo sempre a portata di mano.</span></p>
+    <a class="pban-b tel-only" href="${esc(app)}" target="_blank" rel="noopener">Scarica l'app</a><small class="pc-only">Gratuita · iPhone e Android</small></div></section>`;
 }
 function scrHome() {
   const prof = ls.get("profilo", {}) || {};
@@ -347,7 +372,7 @@ function campo(f) {
   const hint = f.hint ? `<div class="hint">${esc(f.hint)}</div>` : "";
   switch (f.t) {
     case "text": case "email": case "tel": case "date":
-      return `<div class="f" data-f="${id}"><label for="f_${id}">${lab(f.label)}</label><input class="in" id="f_${id}" name="${id}" type="${f.t}" ${f.auto ? `autocomplete="${f.auto}"` : ""} ${f.t === "date" ? `max="${oggi()}"` : ""} value="${esc(v[id] || "")}">${hint}</div>`;
+      return `<div class="f corto" data-f="${id}"><label for="f_${id}">${lab(f.label)}</label><input class="in" id="f_${id}" name="${id}" type="${f.t}" ${f.auto ? `autocomplete="${f.auto}"` : ""} ${f.t === "date" ? `max="${oggi()}"` : ""} value="${esc(v[id] || "")}">${hint}</div>`;
     case "area":
       return `<div class="f" data-f="${id}"><label for="f_${id}">${lab(f.label)}</label><textarea class="in" id="f_${id}" name="${id}" rows="${f.rows || 4}">${esc(v[id] || "")}</textarea>${hint}</div>`;
     case "radio":
@@ -393,7 +418,14 @@ function scrModulo(tipo, passo) {
   if (!st || st.tipo !== tipo) st = bozza(tipo);
   if (passo != null) st.step = Math.max(0, Math.min(F.steps.length - 1, passo));
   const S = F.steps[st.step], n = F.steps.length;
-  app.innerHTML = `<main class="scr">${topbar(F.tit, st.step ? `#modulo/${tipo}/${st.step - 1}` : "#home", `<a class="ib" href="#profilo" aria-label="Informativa">${ic("info")}</a>`)}
+  /* Portale su PC (2.4.9, Figma C-PORT 03): a sinistra la scheda del modulo con i passi, a destra il modulo in due colonne.
+     Sul telefono la colonna di sinistra non si vede e il modulo resta quello dell'app. */
+  const lato = PORT ? `<aside class="pm-side pc-only-b" aria-label="Il modulo"><div class="pm-card ${F.col}"><span class="ic">${ic(F.ic)}</span><b>${esc(F.tit)}</b><small>${esc(F.sub)}</small></div>
+      ${n > 1 ? `<ol class="pm-steps">${F.steps.map((x, i) => `<li class="${i < st.step ? "ok" : i === st.step ? "on" : ""}"${i === st.step ? ' aria-current="step"' : ""}><i>${i < st.step ? "✓" : i + 1}</i><span>${esc(x.tab)}<small>${esc(x.h)}</small></span></li>`).join("")}</ol>` : ""}
+      <p class="pm-nota">La bozza resta salvata in questo browser finché non invii. Ricevi un numero di registrazione e una ricevuta via e-mail; il Comitato risponde di norma entro 15 giorni.</p>
+      <a class="pm-home" href="#home">← Torna ai moduli</a></aside>` : "";
+  app.innerHTML = `<main class="scr${PORT ? " pmod" : ""}">${topbar(F.tit, st.step ? `#modulo/${tipo}/${st.step - 1}` : "#home", `<a class="ib" href="#profilo" aria-label="Informativa">${ic("info")}</a>`)}
+    <div class="pm-wrap">${lato}<div class="pm-main">
     <form class="cnt" id="frm" novalidate>
       ${n > 1 ? `<div class="step" aria-label="Passo ${st.step + 1} di ${n}"><div class="bars">${F.steps.map((_, i) => `<i class="${i <= st.step ? "on" : ""}"></i>`).join("")}</div><div class="steplbl">${F.steps.map((x, i) => i === st.step ? `<b>${i + 1}  ${esc(x.tab)}</b>` : `<span>${i + 1}  ${esc(x.tab)}</span>`).join("")}</div></div>` : ""}
       <div><h2 class="h2">${esc(S.h)}</h2>${S.s ? `<p class="sub">${esc(S.s)}</p>` : ""}</div>
@@ -401,7 +433,7 @@ function scrModulo(tipo, passo) {
       <input type="text" name="website" id="website" tabindex="-1" autocomplete="off" style="position:absolute;left:-5000px" aria-hidden="true">
       <div id="errs" class="note d" hidden role="alert"></div>
     </form>
-    <div class="foot">${st.step ? `<a class="btn s" href="#modulo/${tipo}/${st.step - 1}">Indietro</a>` : ""}<button type="button" class="btn p" id="avanti">${st.step < n - 1 ? "Avanti" : "Invia al Comitato"}</button></div></main>`;
+    <div class="foot">${st.step ? `<a class="btn s" href="#modulo/${tipo}/${st.step - 1}">Indietro</a>` : ""}<button type="button" class="btn p" id="avanti">${st.step < n - 1 ? "Avanti" : "Invia al Comitato"}</button></div></div></div></main>`;
   legaModulo(F);
   window.scrollTo(0, 0);
   if (F.filtro112 && st.step === 0 && !st.filtro) chiediFiltro112();
@@ -875,6 +907,7 @@ function route() {
   const q = PORT ? null : new URLSearchParams(location.search).get("modulo");
   if (!h && q && FORMS[q]) { location.replace("#modulo/" + q); return; }
   app.classList.toggle("larga", PORT && (!h || h === "home"));
+  app.classList.toggle("modpc", PORT && /^modulo\//.test(h || ""));
   if (PORT && (!h || ["home", "inviate", "allerta", "benvenuto"].includes(h))) { scrPortale(); return; }
   if (PORT && h === "profilo") { scrPortale(); informativaCompleta(); return; }
   if (!h) { if (!ls.get("visto") && !standalone()) scrBenvenuto(); else scrHome(); return; }
