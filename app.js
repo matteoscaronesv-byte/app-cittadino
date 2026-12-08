@@ -9,7 +9,7 @@ const GSR = () => !!(window.google && google.script && google.script.run);
 const HS = "https:" + "/" + "/";
 const LOGO = window.APP_LOGO || "logo.png";
 const CFG = window.APP_CITTADINO || {};
-const VERSIONE = "1.1";
+const VERSIONE = "1.3";
 const LS = "ctcit_";
 const EMAIL = "quartierelavagnolacomitato@gmail.com";
 const ZONE = ["Lavagnola", "Valle Lavanestro (Montemoro, Maschio)", "Valle Letimbro (San Bernardo in Valle, Santuario, Cimavalle)",
@@ -60,7 +60,9 @@ function caricaStato() {
   if (navigator.onLine === false) return;
   const p = GSR() ? new Promise((ok, ko) => google.script.run.withSuccessHandler(ok).withFailureHandler(ko).statoPortale()) : API ? fetch(API, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify({ action: "stato" }) }).then(r => r.json()) : null;
   if (!p) return;
-  p.then(r => { if (r && r.ok) { STATO = { informativa_versione: r.informativa_versione || 0, informativa: r.informativa || "", evento: r.evento || null, t: Date.now() }; ls.set("stato", STATO); } }).catch(() => { });
+  return p.then(r => { if (r && r.ok) { const prima = JSON.stringify((STATO || {}).evento || null);
+    STATO = { informativa_versione: r.informativa_versione || 0, informativa: r.informativa || "", evento: r.evento || null, ic_versione: r.informativa_criticita_versione || 0, ic_testo: r.informativa_criticita || "", ic_bozza: !!r.informativa_criticita_bozza, t: Date.now() };
+    ls.set("stato", STATO); if (prima !== JSON.stringify(STATO.evento) && !PORT) aggiornaEvento(); } }).catch(() => { });
 }
 function informativaCompleta() {
   const t = STATO && STATO.informativa;
@@ -349,6 +351,7 @@ function scrHome() {
   const nome = prof.ricorda && prof.nome ? String(prof.nome).split(" ")[0] : "";
   app.innerHTML = `<main class="scr"><div class="cnt">
     <div class="hello"><img src="${LOGO}" alt=""><div style="flex:1"><h2>Ciao${nome ? " " + esc(nome) : ""}! 👋</h2><div class="sub" style="margin:2px 0 0">Comitato Lavagnola &amp; limitrofi</div></div></div>
+    <div id="evt-home">${eventoHomeHtml()}</div>
     <a class="strip" id="strip" href="#allerta" hidden></a>
     ${standalone() ? "" : `<div id="inst-home">${boxInstalla()}</div>`}
     <section class="sec"><div class="lbl">Cosa vuoi fare?</div><div class="grid">
@@ -356,6 +359,7 @@ function scrHome() {
       <a class="mc c-red" href="#allerta"><span class="ic">${ic("meteo")}</span><span><b>Allerta meteo</b><small>Livelli ARPAL, Letimbro e pioggia</small></span></a>
     </div></section>
     ${sportelloHtml()}
+    ${PORT || (STATO && STATO.evento) ? "" : `<section class="crt-off" aria-label="Criticità sul territorio"><span class="ic">${ic("emergenza")}</span><div><b>Criticità sul territorio</b><small>Il modulo si attiva solo quando il Comitato apre la modalità evento durante un'allerta. In caso di pericolo chiama subito il <a href="tel:112">112</a>.</small></div></section>`}
     <p class="hint" style="text-align:center">App Cittadino ${VERSIONE} · <a href="#profilo">Informativa e contatti</a></p>
   </div>${nav("#home")}</main>`;
   const ih = $("#inst-home"); if (ih) legaInstalla(ih);
@@ -387,10 +391,12 @@ function campo(f) {
     case "info": return `<div class="note">${ic("info")}<span>${esc(f.text)} <a href="#" class="inf-link">Leggi l'informativa completa</a></span></div>`;
     case "note": return `<div class="note">${ic("info")}<span>${esc(f.text)}</span></div>`;
     case "geo": {
-      const p = v[id];
+      const pp = puntiGeo(v[id]);
       return `<div class="f" data-f="${id}"><div class="lb">${esc(f.label)}</div>
-        <button type="button" class="pos" id="geo-me">${ic("loc")}<span id="geo-txt">${p ? "Punto indicato: " + p.lat.toFixed(5) + ", " + p.lng.toFixed(5) : "Usa la mia posizione"}</span></button>
-        <div class="map" id="geo-map" ${window.L ? "" : "hidden"}></div><div class="hint">Puoi anche toccare la mappa per indicare il punto preciso.${p ? ' <a href="#" id="geo-del">Togli il punto</a>' : ""}</div></div>`;
+        <button type="button" class="pos" id="geo-me">${ic("loc")}<span id="geo-txt">${pp.length ? "Aggiungi la mia posizione" : "Usa la mia posizione"}</span></button>
+        <div class="map" id="geo-map" ${window.L ? "" : "hidden"}></div>
+        <div id="geo-list">${geoLista(pp)}</div>
+        <div class="hint">Tocca la mappa per indicare il punto. Se il problema riguarda più luoghi tocca di nuovo per aggiungere altri punti (fino a ${GEO_MAX}); tieni premuto e trascina un segnaposto per spostarlo.</div></div>`;
     }
     case "photos":
       return `<div class="f"><div class="lb">${esc(f.label)}</div><div class="ph" id="ph">${st.atts.map((a, i) => `<div class="t" style="background-image:url('${a.kind === "image" ? a.data : ""}')" title="${esc(a.name)}">${a.kind === "image" ? "" : `<span style="font-size:11px;padding:6px;display:block;color:#fff">${esc(a.name)}</span>`}<button type="button" data-delatt="${i}" aria-label="Togli ${esc(a.name)}">×</button></div>`).join("")}
@@ -406,7 +412,7 @@ function campo(f) {
         if (val) righe.push([x.label || x.id, String(val).slice(0, 90)]);
       });
       if (st.atts.length) righe.push(["Allegati", st.atts.length + (st.atts.length === 1 ? " file" : " file")]);
-      if (v.posizione) righe.push(["Posizione", "punto sulla mappa"]);
+      { const n = puntiGeo(v.posizione).length; if (n) righe.push(["Posizione", n === 1 ? "1 punto sulla mappa" : n + " punti sulla mappa"]); }
       return righe.length ? `<dl class="sum" aria-label="Riepilogo"><b>Riepilogo</b>${righe.map(([a, b]) => `<div><dt>${esc(a.replace(/\s*\(.*\)$/, ""))}</dt><dd>${esc(b)}</dd></div>`).join("")}</dl>` : "";
     }
   }
@@ -475,7 +481,6 @@ function legaModulo(F) {
     if (st.step < F.steps.length - 1) { st.step++; salvaBozza(); go(`#modulo/${st.tipo}/${st.step}`); }
     else invia(F);
   };
-  const gd = $("#geo-del"); if (gd) gd.onclick = (e) => { e.preventDefault(); delete v.posizione; salvaBozza(); ridisegna(); };
 }
 function ridisegna() { const y = window.scrollY; scrModulo(st.tipo, st.step); window.scrollTo(0, y); }
 
@@ -529,23 +534,56 @@ async function aggiungiFile(files) {
   salvaBozza();
 }
 
-/* posizione: tocco sulla mappa o posizione del telefono (tessere Esri) */
+/* posizione: uno o più punti (2.7.1), con tocco sulla mappa o posizione del telefono (tessere Esri).
+   Valore: { lat, lng } (primo punto) e, se i punti sono 2 o più, punti: [{ lat, lng }, …]. */
+const GEO_MAX = 10;
+const pinIcon = (n) => L.divIcon({ className: "gpin-w", html: `<span class="gpin"><b>${n || ""}</b></span>`, iconSize: [40, 50], iconAnchor: [20, 48] });
+function puntiGeo(v) {
+  if (!v || typeof v !== "object") return [];
+  const l = Array.isArray(v.punti) && v.punti.length ? v.punti : [v];
+  return l.filter(p => p && isFinite(p.lat) && isFinite(p.lng) && p.lat !== "" && p.lng !== "").slice(0, GEO_MAX).map(p => ({ lat: +p.lat, lng: +p.lng }));
+}
+function geoLista(pp) {
+  if (!pp.length) return "";
+  return `<ol class="gl" aria-label="Punti indicati">${pp.map((p, i) => `<li><span class="gk">${i + 1}</span><span>${p.lat.toFixed(5)}, ${p.lng.toFixed(5)}</span><button type="button" class="gx" data-gdel="${i}" aria-label="Togli il punto ${i + 1}">Togli</button></li>`).join("")}</ol>`;
+}
 function geo() {
   const box = $("#geo-map"), btn = $("#geo-me"); if (!btn) return;
-  const set = (p, z) => { st.values.posizione = { lat: +p.lat.toFixed(6), lng: +p.lng.toFixed(6) }; salvaBozza(); $("#geo-txt").textContent = "Punto indicato: " + st.values.posizione.lat.toFixed(5) + ", " + st.values.posizione.lng.toFixed(5); if (map) { mk ? mk.setLatLng(p) : (mk = L.marker(p).addTo(map)); if (z) map.setView(p, z); } };
-  let map = null, mk = null;
+  let map = null, layer = null;
+  const lista = () => puntiGeo(st.values.posizione);
+  const salva = (l) => { if (l.length) st.values.posizione = l.length > 1 ? { lat: l[0].lat, lng: l[0].lng, punti: l } : l[0]; else delete st.values.posizione; salvaBozza(); };
+  const disegna = (adatta) => {
+    const gl = $("#geo-list"), gt = $("#geo-txt"); if (!gl || !gt || !btn.isConnected) return;   // la pagina è già cambiata
+    const l = lista();
+    gl.innerHTML = geoLista(l);
+    gt.textContent = l.length ? (l.length >= GEO_MAX ? "Hai indicato " + GEO_MAX + " punti (massimo)" : "Aggiungi la mia posizione") : "Usa la mia posizione";
+    $$("#geo-list [data-gdel]").forEach(b => b.onclick = () => { const x = lista(); x.splice(+b.dataset.gdel, 1); salva(x); disegna(); });
+    if (!map) return;
+    layer.clearLayers();
+    l.forEach((p, i) => { const m = L.marker([p.lat, p.lng], { icon: pinIcon(l.length > 1 ? i + 1 : ""), draggable: true, keyboard: false }).addTo(layer);
+      m.on("dragend", () => { const ll = m.getLatLng(), x = lista(); x[i] = { lat: +ll.lat.toFixed(6), lng: +ll.lng.toFixed(6) }; salva(x); disegna(); }); });
+    if (adatta && l.length > 1) map.fitBounds(L.latLngBounds(l.map(p => [p.lat, p.lng])).pad(0.3), { maxZoom: 17 });
+  };
+  const aggiungi = (p, z) => {
+    const l = lista(); if (l.length >= GEO_MAX) { toast("Puoi indicare al massimo " + GEO_MAX + " punti."); return; }
+    l.push({ lat: +(+p.lat).toFixed(6), lng: +(+p.lng).toFixed(6) }); salva(l); disegna();
+    const f = btn.closest(".f"); if (f) f.classList.remove("err");
+    if (map && z) map.setView([p.lat, p.lng], z);
+  };
   if (box && window.L) {
-    const p = st.values.posizione;
-    map = L.map(box, { zoomControl: true, attributionControl: true }).setView(p ? [p.lat, p.lng] : [44.333, 8.44], p ? 17 : 13);
+    const l = lista();
+    map = L.map(box, { zoomControl: true, attributionControl: true }).setView(l.length ? [l[0].lat, l[0].lng] : [44.333, 8.44], l.length ? 17 : 13);
     L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}", { maxZoom: 20, maxNativeZoom: 19, attribution: "Mappa © Esri" }).addTo(map);
-    if (p) mk = L.marker([p.lat, p.lng]).addTo(map);
-    map.on("click", e => set(e.latlng));
-    setTimeout(() => map.invalidateSize(), 200);
-  }
+    layer = L.layerGroup().addTo(map);
+    map.on("click", e => aggiungi(e.latlng));
+    disegna(true);
+    setTimeout(() => { map.invalidateSize(); disegna(true); }, 200);
+  } else disegna();
   btn.onclick = () => {
     if (!("geolocation" in navigator)) { toast("Posizione non disponibile su questo telefono."); return; }
+    if (lista().length >= GEO_MAX) { toast("Puoi indicare al massimo " + GEO_MAX + " punti."); return; }
     $("#geo-txt").textContent = "Ricerca della posizione…";
-    navigator.geolocation.getCurrentPosition(pos => set({ lat: pos.coords.latitude, lng: pos.coords.longitude }, 18),
+    navigator.geolocation.getCurrentPosition(pos => aggiungi({ lat: pos.coords.latitude, lng: pos.coords.longitude }, 18),
       () => { $("#geo-txt").textContent = "Posizione non disponibile: tocca la mappa"; }, { enableHighAccuracy: true, timeout: 15000 });
   };
 }
@@ -626,7 +664,7 @@ function scrInviate() {
   const l = ls.get("inviate", []) || [];
   app.innerHTML = `<main class="scr"><div class="cnt">
     <div><h2 class="h2" style="font-size:24px">Le mie segnalazioni</h2><p class="sub">Numeri dei moduli inviati da questo telefono. Gli aggiornamenti del Comitato arrivano via e-mail.</p></div>
-    ${l.length ? l.map(x => { const F = FORMS[x.tipo] || {}; return `<div class="li"><span class="ic ${F.col || ""}" style="color:inherit">${ic(F.ic || "list")}</span><div style="flex:1"><small>${esc(x.id)}</small><b>${esc(x.ogg || x.nome)}</b><em>${esc(x.nome)}</em> <span class="hint">· ${esc(new Date(x.data).toLocaleDateString("it-IT"))}</span></div></div>`; }).join("")
+    ${l.length ? l.map(x => { const F = FORMS[x.tipo] || (x.tipo === "criticita" ? { ic: "emergenza", col: "c-red" } : {}); return `<div class="li"><span class="ic ${F.col || ""}" style="color:inherit">${ic(F.ic || "list")}</span><div style="flex:1"><small>${esc(x.id)}</small><b>${esc(x.ogg || x.nome)}</b><em>${esc(x.nome)}</em> <span class="hint">· ${esc(new Date(x.data).toLocaleDateString("it-IT"))}</span></div></div>`; }).join("")
       : `<div class="note">${ic("info")}<span>Non hai ancora inviato moduli da questo telefono.</span></div>`}
     <div class="note">${ic("info")}<span>Questo elenco resta solo su questo telefono: il Comitato non lo legge e l'app non scarica dati dall'archivio.</span></div>
   </div>${nav("#inviate")}</main>`;
@@ -898,6 +936,186 @@ async function caricaPioggia() {
   $$("[data-k]", b).forEach(x => x.onclick = () => { chiavePioggia = x.dataset.k; caricaPioggia(); });
 }
 
+/* ---------------- criticità sul territorio (2.6.0): solo durante un evento REALE aperto dal Comitato ----------------
+   Figma 02b (home), 07 (modulo), 07b (registrata), 07c (non inviata). Non è un servizio di soccorso: con persone in pericolo
+   l'app mostra il 112 e non invia. Nome e recapito restano al Comitato; posizione e foto vanno anche all'ente. */
+const CRT_CAT_DEF = ["Allagamento di strada o spazio pubblico", "Acqua in prossimità di edifici", "Frana, smottamento o materiale sulla strada", "Albero, ramo o ostacolo caduto",
+  "Danno a strada, muro o infrastruttura", "Accesso a una località interrotto", "Mancanza di energia elettrica", "Interruzione di acqua o comunicazioni", "Altro"];
+const CRT_EVOL_DEF = ["Stabile", "In aumento", "In diminuzione", "Non so"];
+const oraIt = (iso) => { try { return new Date(iso).toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit" }); } catch (e) { return ""; } };
+const LIVCOL = { Gialla: "gialla", Arancione: "arancione", Rossa: "rossa" };
+function eventoHomeHtml() {
+  const e = STATO && STATO.evento; if (!e || PORT) return "";
+  const pres = e.presidio === "Attivo" ? "Presidio del Comitato attivo" : e.presidio === "Servizio ridotto" ? "Presidio del Comitato a servizio ridotto" : "Presidio del Comitato non attivo";
+  return `<section class="evh" aria-label="Modalità evento attiva"><div class="evh-k">${ic("emergenza")}<span>MODALITÀ EVENTO ATTIVA</span></div>
+    <b class="evh-t">${esc(e.titolo)}${e.livello && e.livello !== "Nessuna" ? ` · allerta ${esc(String(e.livello).toLowerCase())}` : ""}</b>
+    <div class="evh-p"><i class="${e.presidio === "Attivo" ? "on" : ""}"></i>${esc(pres)}${e.aggiornato_il ? " · aggiornato alle " + esc(oraIt(e.aggiornato_il)) : ""}</div>
+    ${e.messaggio ? `<p class="evh-m">${esc(e.messaggio)}</p>` : ""}
+    <a class="evh-b" href="#criticita">Segnala una criticità</a>
+    <small>Non è un servizio di soccorso: in pericolo chiama il <a href="tel:112">112</a>. Non uscire per segnalare.</small></section>`;
+}
+function aggiornaEvento() { const b = $("#evt-home"); if (b) { b.innerHTML = eventoHomeHtml(); const off = $(".crt-off"); if (off && STATO && STATO.evento) off.remove(); } else if (/^#?criticita$/.test(location.hash) && !(STATO && STATO.evento)) scrCriticita(); }
+setInterval(() => { if (!PORT && document.visibilityState === "visible" && ["", "#home", "#criticita"].includes(location.hash)) caricaStato(); }, 120000);
+
+let cr = null, CR_CHI = null;   // CR_CHI: nome e recapito dell'ultimo invio, solo in memoria (per «Aggiungi un'altra osservazione»)     // stato del modulo criticità (bozza sul telefono)
+function crNuova(rif, chi) {
+  const prof = Object.assign({}, ls.get("profilo", {}) || {}, chi || {});
+  cr = { token: token(), t0: Date.now(), pericolo: "No", categoria: "", pos: null, luogo: "", quando: "adesso", ora: "", evoluzione: "", fonte: "visto", descrizione: "", foto: [],
+    rif: rif || "", nome: prof.nome || "", contatto: prof.telefono || prof.email || "", consenso: false, dispositivo: ls.get("disp", null) || (ls.set("disp", token()), ls.get("disp", "")) };
+  crSalva();
+}
+function crSalva() { try { ls.set("bozza_criticita", cr); } catch (e) { const f = cr.foto; cr.foto = []; ls.set("bozza_criticita", cr); cr.foto = f; } }
+function informativaCriticita() {
+  const t = (STATO && STATO.ic_testo) || "Informativa per le segnalazioni di criticità: i dati sono raccolti dal Comitato per gestire le criticità durante gli eventi di allerta e trasmetterli al Comune di Savona e alla Protezione civile. Non è un servizio di soccorso: in caso di pericolo chiama il 112.";
+  modale(`<h2>Informativa – criticità sul territorio</h2><div class="inf-t">${esc(t)}</div>${STATO && STATO.ic_versione ? `<p class="hint">Versione ${esc(STATO.ic_versione)}</p>` : ""}<button type="button" class="btn p" id="inf-ok">Chiudi</button>`);
+  $("#inf-ok").onclick = chiudiModale;
+}
+function scrCriticita() {
+  const e = STATO && STATO.evento;
+  if (!e) {
+    app.innerHTML = `<main class="scr">${topbar("Criticità sul territorio", "#home", `<a class="ib" href="tel:112" aria-label="Chiama il 112">${ic("tel")}</a>`)}<div class="cnt">
+      <div class="note w">${ic("info")}<span><b>Il canale non è attivo.</b> Il modulo si apre solo quando il Comitato attiva la modalità evento durante un'allerta. Per guasti e problemi non urgenti usa «Segnala un problema».</span></div>
+      <div class="note d">${ic("tel")}<span><b>In caso di pericolo chiama subito il 112.</b></span></div>
+      <a class="btn t" href="#modulo/segnalazione">Segnala un problema</a><a class="btn s" href="#home">Torna alla home</a></div></main>`;
+    return;
+  }
+  if (!cr) cr = ls.get("bozza_criticita", null);
+  if (!cr || !cr.token) crNuova("");
+  const CAT = e.categorie && e.categorie.length ? e.categorie : CRT_CAT_DEF, EV = e.evoluzioni && e.evoluzioni.length ? e.evoluzioni : CRT_EVOL_DEF;
+  const ch = (k, opts, red) => `<div class="chips${red ? " red" : ""}">${opts.map(([v, l]) => `<button type="button" class="chip" data-cr="${k}" data-v="${esc(v)}" aria-pressed="${cr[k] === v}">${esc(l)}</button>`).join("")}</div>`;
+  const pres = e.presidio === "Attivo" ? "Presidio del Comitato attivo" : "Presidio: " + String(e.presidio || "").toLowerCase();
+  app.innerHTML = `<main class="scr">${topbar("Criticità sul territorio", "#home", `<a class="ib" href="tel:112" aria-label="Chiama il 112">${ic("tel")}</a>`)}<div class="cnt crt">
+    <section class="crt-sos" aria-label="Avvertenze"><b>${ic("emergenza")}Non è un servizio di soccorso</b>
+      <span>${ic("tel")}In caso di pericolo chiama subito il <a href="tel:112">112</a></span><span>${ic("close")}Non uscire e non avvicinarti al pericolo per segnalare o fotografare</span><span>${ic("info")}La registrazione non equivale a presa in carico</span></section>
+    <section class="card crt-ev"><div class="kick">Evento in corso</div><b>${esc(e.titolo)}</b><span class="crt-pr"><i class="${e.presidio === "Attivo" ? "on" : ""}"></i>${esc(pres)}${e.aggiornato_il ? " · aggiornato alle " + esc(oraIt(e.aggiornato_il)) : ""}</span></section>
+    <form id="crf" novalidate>
+    <input type="text" id="website" name="website" tabindex="-1" autocomplete="off" class="hp" aria-hidden="true">
+    <div class="f" data-f="pericolo"><div class="lb">Ci sono persone in pericolo? <span class="req">*</span></div>${ch("pericolo", [["No", "No"], ["Sì", "Sì"]], true)}<div class="hint">Se rispondi Sì ti mostriamo subito come chiamare il 112 e puoi fermarti qui.</div></div>
+    <div class="f" data-f="categoria"><div class="lb">Che cosa hai osservato? <span class="req">*</span></div>${ch("categoria", CAT.map(c => [c, c]))}</div>
+    <div class="f" data-f="dove"><div class="lb">Dove si trova la criticità? <span class="req">*</span></div>
+      <button type="button" class="pos" id="cr-gps">${ic("loc")}<span id="cr-gps-t">${cr.pos ? "Punto indicato: " + cr.pos.lat.toFixed(5) + ", " + cr.pos.lng.toFixed(5) : "Usa la mia posizione"}</span></button>
+      <button type="button" class="lnk" id="cr-mapb">${ic("loc")} ${cr.pos ? "Correggi sulla mappa" : "Indica sulla mappa"} (facoltativo)</button>
+      <div class="map" id="cr-map" hidden></div>
+      <input class="in" id="cr-luogo" placeholder="Via, civico o punto di riferimento" value="${esc(cr.luogo)}" aria-label="Luogo">
+      <div class="hint">Il punto deve indicare la criticità, non il telefono: se sei lontano, correggilo sulla mappa.</div></div>
+    <div class="f" data-f="quando"><div class="lb">Quando l'hai osservato? <span class="req">*</span></div>${ch("quando", [["adesso", "Adesso"], ["ora", "Indica data e ora"]])}
+      ${cr.quando === "ora" ? `<input class="in" type="datetime-local" id="cr-ora" value="${esc(cr.ora)}" max="${new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16)}" aria-label="Data e ora">` : ""}</div>
+    <div class="f"><div class="lb">Come sta evolvendo?</div>${ch("evoluzione", EV.map(c => [c, c]))}</div>
+    <div class="f" data-f="fonte"><div class="lb">Come lo sai? <span class="req">*</span></div>${ch("fonte", [["visto", "L'ho visto di persona"], ["riferito", "Me l'hanno riferito"]])}</div>
+    <div class="f" data-f="descrizione"><label for="cr-desc">Descrivi in breve <span class="req">*</span></label><textarea class="in" id="cr-desc" rows="4" maxlength="2000" placeholder="Es. terra e sassi sulla carreggiata, metà strada ostruita">${esc(cr.descrizione)}</textarea></div>
+    <div class="f"><div class="lb">Foto (facoltative)</div><div class="ph" id="cr-ph">${cr.foto.map((f, i) => `<div class="t" style="background-image:url('${f}')"><button type="button" data-crdel="${i}" aria-label="Togli la foto">×</button></div>`).join("")}
+      ${cr.foto.length < 3 ? `<label class="add">${ic("foto")}Scatta / scegli<input type="file" id="cr-in" accept="image/*" multiple></label>` : ""}</div><div class="hint">Fino a 3 foto, ridotte in automatico. Non fotografare persone.</div></div>
+    <div class="f"><label for="cr-rif">È un aggiornamento? Codice della segnalazione precedente</label><input class="in" id="cr-rif" placeholder="Facoltativo, es. CRT-2026-0003" value="${esc(cr.rif)}" autocapitalize="characters"></div>
+    <div class="lbl" style="margin-top:6px">I tuoi dati</div>
+    <div class="f" data-f="nome"><label for="cr-nome">Nome e cognome <span class="req">*</span></label><input class="in" id="cr-nome" autocomplete="name" value="${esc(cr.nome)}"></div>
+    <div class="f" data-f="contatto"><label for="cr-con">E-mail o telefono <span class="req">*</span></label><input class="in" id="cr-con" autocomplete="tel" value="${esc(cr.contatto)}"><div class="hint">Non sono visibili al Comune: se servono, li chiede al Comitato. Non indicare dati sanitari né nomi di persone fragili.</div></div>
+    <section class="card crt-dopo"><b>Cosa succede dopo l'invio</b><ol><li>Ricevi subito un codice: la segnalazione è registrata.</li><li>Il Comitato la collega all'evento e alle altre segnalazioni sullo stesso fatto.</li><li>La Protezione civile comunale la consulta o la riceve dal Comitato.</li><li>Il Comitato ti avvisa della presa in carico solo quando il Comune la conferma.</li></ol></section>
+    <div class="f" data-f="consenso"><label class="ck"><input type="checkbox" id="cr-ok" ${cr.consenso ? "checked" : ""}><span>Ho letto l'<a href="#" id="cr-inf">informativa per le criticità</a>: posizione e foto sono condivise con il Comune e con gli operatori comunali incaricati <span class="req">*</span></span></label></div>
+    </form></div>
+    <div class="foot"><button type="button" class="btn d" id="cr-invia">Invia la segnalazione</button></div></main>`;
+  crLega(e);
+}
+function crLega(e) {
+  const crf = $("#crf");
+  crf.addEventListener("click", ev => {
+    const b = ev.target.closest("[data-cr]"); if (b) { const k = b.dataset.cr; cr[k] = b.dataset.v; crSalva();
+      if (k === "pericolo" && cr.pericolo === "Sì") { crPericolo(); return; }
+      if (k === "quando") { crTesti(); scrCriticita(); return; }
+      $$(`[data-cr="${k}"]`).forEach(x => x.setAttribute("aria-pressed", x.dataset.v === cr[k])); const f = b.closest(".f"); if (f) f.classList.remove("err"); }
+    const d = ev.target.closest("[data-crdel]"); if (d) { crTesti(); cr.foto.splice(+d.dataset.crdel, 1); crSalva(); scrCriticita(); }
+  });
+  crf.addEventListener("input", () => { crTesti(); crSalva(); });
+  $("#cr-inf").onclick = (ev) => { ev.preventDefault(); informativaCriticita(); };
+  const fin = $("#cr-in"); if (fin) fin.onchange = async () => { crTesti(); for (const file of Array.from(fin.files || [])) { if (cr.foto.length >= 3) break; try { cr.foto.push(await riduci(file)); } catch (x) { toast("Impossibile leggere la foto."); } } crSalva(); scrCriticita(); };
+  // posizione
+  let map = null, mk = null;
+  const setP = (p, z) => { cr.pos = { lat: +p.lat.toFixed(6), lng: +p.lng.toFixed(6) }; crSalva(); $("#cr-gps-t").textContent = "Punto indicato: " + cr.pos.lat.toFixed(5) + ", " + cr.pos.lng.toFixed(5);
+    const f = $('[data-f="dove"]'); if (f) f.classList.remove("err"); if (map) { mk ? mk.setLatLng(p) : (mk = L.marker(p, { icon: pinIcon("") }).addTo(map)); if (z) map.setView(p, z); } };
+  const apriMappa = () => { const box = $("#cr-map"); if (!window.L || !box || map) return; box.hidden = false;
+    map = L.map(box).setView(cr.pos ? [cr.pos.lat, cr.pos.lng] : [44.333, 8.44], cr.pos ? 17 : 13);
+    L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}", { maxZoom: 20, maxNativeZoom: 19, attribution: "Mappa © Esri" }).addTo(map);
+    if (cr.pos) mk = L.marker([cr.pos.lat, cr.pos.lng], { icon: pinIcon("") }).addTo(map); map.on("click", x => setP(x.latlng)); setTimeout(() => map.invalidateSize(), 200); };
+  $("#cr-mapb").onclick = () => { if (!window.L) { toast("Mappa non disponibile: scrivi il luogo."); return; } apriMappa(); };
+  $("#cr-gps").onclick = () => {
+    if (!("geolocation" in navigator)) { toast("Posizione non disponibile: indica il punto sulla mappa o scrivi il luogo."); return; }
+    $("#cr-gps-t").textContent = "Ricerca della posizione…";
+    navigator.geolocation.getCurrentPosition(p => setP({ lat: p.coords.latitude, lng: p.coords.longitude }, 18), () => { $("#cr-gps-t").textContent = "Posizione non disponibile: usa la mappa o scrivi il luogo"; }, { enableHighAccuracy: true, timeout: 15000 });
+  };
+  $("#cr-invia").onclick = () => crInvia(e);
+}
+function crTesti() {
+  const v = (id) => { const x = $(id); return x ? x.value : null; };
+  if (v("#cr-luogo") !== null) cr.luogo = v("#cr-luogo"); if (v("#cr-desc") !== null) cr.descrizione = v("#cr-desc"); if (v("#cr-rif") !== null) cr.rif = v("#cr-rif");
+  if (v("#cr-nome") !== null) cr.nome = v("#cr-nome"); if (v("#cr-con") !== null) cr.contatto = v("#cr-con"); if (v("#cr-ora") !== null) cr.ora = v("#cr-ora");
+  const ok = $("#cr-ok"); if (ok) cr.consenso = ok.checked;
+}
+function crPericolo() {
+  modale(`<h2 style="color:var(--danger)">Chiama subito il 112</h2><p>Se ci sono persone in pericolo <b>non usare questa app</b>: chiama il numero unico di emergenza. La chiamata funziona anche senza internet.</p>
+    <a class="btn d" href="tel:112">${ic("tel")} Chiama il 112</a><button type="button" class="btn s" id="pr-no">Nessuno è in pericolo: continua</button><a class="btn t" href="#home" id="pr-home">Torna alla home</a>`);
+  $("#pr-no").onclick = () => { cr.pericolo = "No"; crSalva(); chiudiModale(); scrCriticita(); };
+  $("#pr-home").onclick = () => chiudiModale();
+}
+function crMancanti() {
+  const m = [];
+  if (cr.pericolo !== "No") m.push("pericolo");
+  if (!cr.categoria) m.push("categoria");
+  if (!cr.pos && String(cr.luogo || "").trim().length < 4) m.push("dove");
+  if (cr.quando === "ora" && !cr.ora) m.push("quando");
+  if (!cr.fonte) m.push("fonte");
+  if (String(cr.descrizione || "").trim().length < 5) m.push("descrizione");
+  if (!String(cr.nome || "").trim()) m.push("nome");
+  const c = String(cr.contatto || "").trim(); if (!/^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/.test(c) && c.replace(/\D/g, "").length < 6) m.push("contatto");
+  if (!cr.consenso) m.push("consenso");
+  return m;
+}
+let crInviando = false;
+async function crInvia(e) {
+  if (crInviando) return; crTesti(); crSalva();
+  if (cr.pericolo === "Sì") { crPericolo(); return; }
+  const m = crMancanti();
+  if (m.length) { $$(".crt .f").forEach(f => f.classList.toggle("err", m.includes(f.dataset.f))); const f = $(`.crt [data-f="${m[0]}"]`); if (f) f.scrollIntoView({ behavior: "smooth", block: "center" }); toast("Completa i campi segnati in rosso."); return; }
+  if (!API) { crNonInviata("Indirizzo dell'archivio non configurato."); return; }
+  if (navigator.onLine === false) { crNonInviata(""); return; }
+  const el = Date.now() - (cr.t0 || Date.now()); if (el < 3500) await new Promise(r => setTimeout(r, 3500 - el));
+  const d = { token: cr.token, elapsed: Date.now() - cr.t0, website: ($("#website") || {}).value || "", pericolo: cr.pericolo, categoria: cr.categoria, pos: cr.pos, luogo: String(cr.luogo || "").trim(),
+    osservata: cr.quando === "ora" && cr.ora ? new Date(cr.ora).toISOString() : new Date().toISOString(), evoluzione: cr.evoluzione || "Non so", fonte: cr.fonte, descrizione: String(cr.descrizione || "").trim(),
+    rif: String(cr.rif || "").trim().toUpperCase(), nome: String(cr.nome).trim(), contatto: String(cr.contatto).trim(), consenso: true, informativa_versione: (STATO && STATO.ic_versione) || 0, dispositivo: cr.dispositivo,
+    foto: cr.foto.map(f => ({ mime: "image/jpeg", b64: f.split(",")[1] })) };
+  crInviando = true; const b = $("#cr-invia"); if (b) { b.disabled = true; b.textContent = "Invio in corso…"; }
+  try {
+    let r;
+    try { const ctl = new AbortController(), to = setTimeout(() => ctl.abort(), 60000);
+      r = await fetch(API, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify({ action: "cr_cittadino", criticita: d }), signal: ctl.signal }).then(x => x.json()).finally(() => clearTimeout(to)); }
+    catch (x) { crNonInviata(x && x.name === "AbortError" ? "L'archivio non ha risposto in tempo." : ""); return; }
+    if (!r || !r.ok || !r.id) { modale(`<h2 style="color:var(--warning)">Non registrata</h2><p>${esc((r && r.error) || "L'archivio non ha restituito il codice.")}</p><p style="color:var(--danger)"><b>Se ci sono persone in pericolo chiama il 112.</b></p><button type="button" class="btn p" id="cl">Chiudi</button>`); $("#cl").onclick = chiudiModale; return; }
+    const elenco = (ls.get("inviate", []) || []).filter(x => !(x.id === r.id && x.tipo === "criticita"));
+    elenco.unshift({ id: r.id, tipo: "criticita", nome: "Criticità sul territorio", ogg: cr.categoria + (cr.luogo ? " – " + cr.luogo : ""), data: new Date().toISOString() });
+    ls.set("inviate", elenco.slice(0, 200));
+    const prof = ls.get("profilo", {}) || {}; if (prof.ricorda) { prof.nome = d.nome; if (/@/.test(d.contatto)) prof.email = d.contatto; else prof.telefono = d.contatto; ls.set("profilo", prof); }
+    ls.set("crt_ultimo", { id: r.id, collegata: !!r.collegata, n: r.n || 1 }); CR_CHI = { nome: d.nome, telefono: /@/.test(d.contatto) ? "" : d.contatto, email: /@/.test(d.contatto) ? d.contatto : "" }; ls.del("bozza_criticita"); cr = null; go("#criticita-ok");
+  } finally { crInviando = false; const b2 = $("#cr-invia"); if (b2) { b2.disabled = false; b2.textContent = "Invia la segnalazione"; } }
+}
+function crNonInviata(motivo) {
+  app.innerHTML = `<main class="scr"><div class="cnt ok" style="padding-top:48px">
+    <div class="ring ko"><div>${ic("close")}</div></div>
+    <div><h2 class="h2" style="color:var(--warning)">Non inviata</h2><p class="sub">${motivo ? esc(motivo) + " " : "Il telefono non è connesso. "}La segnalazione è salvata su questo telefono, ma il Comitato <b>NON</b> l'ha ricevuta.</p></div>
+    <div class="note d" style="text-align:left">${ic("tel")}<span><b>Se ci sono persone in pericolo chiama il 112: le chiamate di emergenza funzionano anche senza internet.</b></span></div>
+    <div class="note" style="text-align:left">${ic("info")}<span>Riprova appena torna la rete. Finché non compare il codice, la segnalazione non è registrata.</span></div>
+  </div><div class="foot" style="flex-direction:column"><button type="button" class="btn p" id="cr-rip">Riprova l'invio</button><a class="btn s" href="#criticita" id="cr-mod">Modifica la segnalazione</a></div></main>`;
+  $("#cr-rip").onclick = () => { scrCriticita(); setTimeout(() => crInvia(STATO && STATO.evento), 50); };
+}
+function scrCrtOk() {
+  const u = ls.get("crt_ultimo"); if (!u) { go("#home"); return; }
+  app.innerHTML = `<main class="scr"><div class="cnt ok" style="padding-top:48px">
+    <div class="ring"><div>${ic("check")}</div></div>
+    <div><h2 class="h2">Segnalazione registrata</h2><p class="sub">${u.collegata ? `Il Comitato aveva già una segnalazione sullo stesso fatto: la tua è stata aggiunta (${esc(u.n)} in tutto). ` : ""}Codice ${esc(u.id)}. La registrazione non equivale alla presa in carico da parte dei soccorsi o del Comune.</p></div>
+    <div class="code"><span class="hint">Codice della segnalazione</span><b>${esc(u.id)}</b><button type="button" class="copy" id="cp">${ic("copy")} Copia codice</button></div>
+    <section class="card crt-dopo" style="text-align:left"><span>${ic("list")} Durante l'evento non inviamo ricevute via e-mail: il codice è salvato in «Inviate» su questo telefono.</span><span>${ic("info")} Ti avvisiamo della presa in carico solo quando il Comune la conferma.</span><span class="r">${ic("tel")} <b>Se la situazione peggiora e ci sono persone in pericolo, chiama il 112.</b></span></section>
+  </div><div class="foot" style="flex-direction:column"><button type="button" class="btn s" id="cr-altra">Aggiungi un'altra osservazione</button><a class="btn p" href="#home">Torna alla home</a></div></main>`;
+  $("#cp").onclick = async () => { try { await navigator.clipboard.writeText(u.id); $("#cp").textContent = "Copiato ✓"; } catch (e) { toast("Seleziona il codice e copialo"); } };
+  $("#cr-altra").onclick = () => { crNuova(u.id, CR_CHI); go("#criticita"); };
+}
+
 /* ---------------- percorsi ---------------- */
 let HASH = "";
 function go(h) { h = String(h || "").replace(/^#/, ""); if (PORT) { HASH = h; route(); window.scrollTo(0, 0); } else location.hash = "#" + h; }
@@ -919,11 +1137,13 @@ function route() {
   else if (a === "inviate") scrInviate();
   else if (a === "allerta") scrAllerta();
   else if (a === "avvisi") scrAvvisi();
+  else if (a === "criticita" && !PORT) scrCriticita();
+  else if (a === "criticita-ok" && !PORT) scrCrtOk();
   else if (a === "profilo") scrProfilo();
   else scrHome();
 }
 if (PORT) {
-  document.addEventListener("click", e => { const a = e.target.closest && e.target.closest('a[href^="#"]'); if (!a) return; const h = a.getAttribute("href"); if (h === "#" || a.classList.contains("inf-link") || a.id === "geo-del") return; e.preventDefault(); if (h === "#profilo") { informativaCompleta(); return; } go(h); });
+  document.addEventListener("click", e => { const a = e.target.closest && e.target.closest('a[href^="#"]'); if (!a) return; const h = a.getAttribute("href"); if (h === "#" || a.classList.contains("inf-link")) return; e.preventDefault(); if (h === "#profilo") { informativaCompleta(); return; } go(h); });
   document.body.classList.add("port");
   const avvio = (m) => { HASH = m && FORMS[m] ? "modulo/" + m : ""; route(); };
   try { if (window.google && google.script && google.script.url) google.script.url.getLocation(l => avvio((l.parameter || {}).modulo)); else avvio(new URLSearchParams(location.search).get("modulo")); } catch (e) { avvio(""); }
