@@ -1,4 +1,4 @@
-APP CITTADINO 1.4 – Comitato Lavagnola & limitrofi
+APP CITTADINO 1.5 – Comitato Lavagnola & limitrofi
 
 App per tutti i cittadini, separata dal Portale e dal Gestionale. Grafica: progetto Figma «App Cittadini».
 Unico collegamento con il Comitato: i moduli inviati vanno all'archivio (indirizzo in config.js)
