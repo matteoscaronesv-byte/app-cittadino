@@ -1,8 +1,10 @@
-APP CITTADINO 1.3 – Comitato Lavagnola & limitrofi
+APP CITTADINO 1.4 – Comitato Lavagnola & limitrofi
 
-App per i cittadini, separata dal Portale e dal Gestionale. Grafica: progetto Figma «App Cittadini».
+App per tutti i cittadini, separata dal Portale e dal Gestionale. Grafica: progetto Figma «App Cittadini».
 Unico collegamento con il Comitato: i moduli inviati vanno all'archivio (indirizzo in config.js)
 e arrivano nel Gestionale come quelli del Portale (origine «Online»).
+Questa app NON contiene la segnalazione delle criticità né l'avviso della modalità evento:
+quelle funzioni sono solo nell'App Cittadino Sperimentale (pacchetto separato).
 
 Pubblicazione: GitHub Pages, repository pubblico dedicato (meglio un account GitHub diverso da
 quello del Gestionale), ramo main, cartella / (root). Caricare TUTTI i file di questa cartella.
