@@ -13,7 +13,7 @@ const GSR = () => !!(window.google && google.script && google.script.run);
 const HS = "https:" + "/" + "/";
 const LOGO = window.APP_LOGO || "logo.png";
 const CFG = window.APP_CITTADINO || {};
-const VERSIONE = "1.5";
+const VERSIONE = "1.6";
 const LS = SPER ? "ctcitsp_" : "ctcit_";             // memorie separate: le due app possono stare sullo stesso indirizzo GitHub
 const EMAIL = "quartierelavagnolacomitato@gmail.com";
 const ZONE = ["Lavagnola", "Valle Lavanestro (Montemoro, Maschio)", "Valle Letimbro (San Bernardo in Valle, Santuario, Cimavalle)",
@@ -325,6 +325,7 @@ function scrPortale() {
     <aside class="ph-side">${sportelloHtml()}${bannerAvvisiHtml()}${bannerAppHtml()}<p class="hint">Puoi compilare i moduli anche con l'aiuto di un componente del Direttivo allo sportello. Per domande: <a href="mailto:${EMAIL}">${EMAIL}</a> · <a href="#profilo">Informativa sui dati</a></p></aside></div>
   </div></main>`;
   orologioPortale();
+  if (sonoVolontario()) volScarica(false).then(() => { const b = $("#vol-home"); if (b) b.outerHTML = volHomeHtml(); });
   avvisiScarica(false).then(() => { aggiornaSportello(); const b = $("#ph-avv"); if (b) b.outerHTML = bannerAvvisiHtml(); });
 }
 /* Portale (2.4.9): ora e data, banner degli avvisi (apre il portale avvisi) e banner dell'App Cittadino con il QR */
@@ -361,6 +362,7 @@ function scrHome() {
       ${ORDINE.map(k => { const F = FORMS[k]; return `<a class="mc ${F.col}" href="#modulo/${k}"><span class="ic">${ic(F.ic)}</span><span><b>${esc(F.tit)}</b><small>${esc(F.sub)}</small></span></a>`; }).join("")}
       <a class="mc c-red" href="#allerta"><span class="ic">${ic("meteo")}</span><span><b>Allerta meteo</b><small>Livelli ARPAL, Letimbro e pioggia</small></span></a>
     </div></section>
+    ${volHomeHtml()}
     ${sportelloHtml()}
     <p class="hint" style="text-align:center">App Cittadino${SPER ? " Sperimentale" : ""} ${VERSIONE} · <a href="#profilo">Informativa e contatti</a></p>
   </div>${nav("#home")}</main>`;
@@ -637,7 +639,9 @@ async function invia(F) {
     if (prof.ricorda) { ["nome", "email", "telefono"].forEach(k => { if (values[k] && !(st.tipo === "adesione" && k === "nome")) prof[k] = values[k]; }); ls.set("profilo", prof); }
     ls.del("bozza_" + st.tipo);
     const fatto = { id: r.id, email: values.email || "", tipo: st.tipo }; st = null;
-    ls.set("ultimo", fatto); go("#ok");
+    ls.set("ultimo", fatto);
+    if (fatto.tipo === "albo" && !PORT) { ls.set("volontario", { id: r.id, data: new Date().toISOString(), nome: String([values.nome, values.cognome].filter(Boolean).join(" ")).trim() }); go("#volontari/benvenuto"); }
+    else go("#ok");
   } catch (e) {
     nonInviata(e && e.name === "AbortError" ? "L'archivio non ha risposto in tempo." : String((e && e.message) || e));
   } finally { inviando = false; const b2 = $("#avanti"); if (b2) { b2.disabled = false; b2.textContent = "Invia al Comitato"; } }
@@ -780,11 +784,135 @@ function caricaFotoAvvisi(box) {
   try { const vive = new Set(((avvisiCache().avvisi) || []).flatMap(a => a.foto || []).map(f => "/__avviso_foto/" + encodeURIComponent(f)));
     caches.open("avvisi-foto").then(c => c.keys().then(ks => ks.forEach(k => { const u = new URL(k.url).pathname; if (!vive.has(u)) c.delete(k); }))).catch(() => { }); } catch (e) { }
 }
+/* ================= 2.9.2 pagina «Volontari» =================
+   Si apre a chi si iscrive all'Albo dei Volontari da questo telefono (o si è iscritto prima: si riconosce dalle «Inviate»).
+   Mostra gli avvisi che il Direttivo pubblica «Solo per i volontari dell'Albo» (…/exec?avvisi=volontari): attività con giorno,
+   orario, ritrovo, cosa portare e referente; si aggiungono al calendario del telefono e si risponde al Comitato per e-mail. */
+function sonoVolontario() {
+  if (PORT) return false;
+  const v = ls.get("volontario", null); if (v) return !v.nascosto;
+  const x = (ls.get("inviate", []) || []).find(i => i.tipo === "albo");
+  if (x) { ls.set("volontario", { id: x.id, data: x.data, nome: "" }); return true; }
+  return false;
+}
+function volCache() { return ls.get("avvisiVol", null) || { avvisi: [], t: 0 }; }
+function volNuovi() { const v = new Set(ls.get("avvisiVolVisti", []) || []); return (volCache().avvisi || []).filter(a => !v.has(a.id)).length; }
+async function volScarica(forza) {
+  const c = volCache();
+  if (!forza && Date.now() - (c.t || 0) < 10 * 60000) return c;
+  if (!API) return c;
+  const ctl = new AbortController(), to = setTimeout(() => ctl.abort(), 15000);
+  try {
+    const r = await fetch(API + (API.includes("?") ? "&" : "?") + "avvisi=volontari&t=" + Date.now(), { cache: "no-store", signal: ctl.signal }).then(x => x.json());
+    if (r && r.ok) { const n = { avvisi: r.avvisi || [], t: Date.now() }; ls.set("avvisiVol", n); return n; }
+  } catch (e) { } finally { clearTimeout(to); }
+  return c;
+}
+const volOggi = () => oggi();
+function volAttivita(c) {          // attività con una data (prossime, poi passate) e comunicazioni senza data
+  const L = (c.avvisi || []).slice(), o = volOggi();
+  const prossime = L.filter(a => a.att && a.att.data && a.att.data >= o).sort((x, y) => (x.att.data + (x.att.inizio || "")).localeCompare(y.att.data + (y.att.inizio || "")));
+  const comunic = L.filter(a => !(a.att && a.att.data)).sort((x, y) => (y.evidenza ? 1 : 0) - (x.evidenza ? 1 : 0) || String(y.dal || "").localeCompare(String(x.dal || "")));
+  return { prossime, comunic };
+}
+function volQuando(t) {
+  const g = new Date(t.data + "T12:00").toLocaleDateString("it-IT", { weekday: "long", day: "numeric", month: "long" });
+  return g.replace(/^./, x => x.toUpperCase()) + (t.inizio ? ", dalle " + t.inizio + (t.fine ? " alle " + t.fine : "") : "");
+}
+function volHomeHtml() {
+  if (!sonoVolontario()) return "";
+  const { prossime } = volAttivita(volCache()), p = prossime[0], n = volNuovi();
+  return `<a class="vol-home" id="vol-home" href="#volontari"><span class="ic">${ic("volontari")}</span><span style="flex:1"><small>VOLONTARI DELL'ALBO${n ? " · " + n + (n === 1 ? " NOVITÀ" : " NOVITÀ") : ""}</small>
+    <b>${p ? esc(p.titolo) : "Attività e comunicazioni per i volontari"}</b><span>${p ? esc(volQuando(p.att)) : "Qui trovi gli avvisi del Comitato dedicati ai volontari"}</span></span>${n ? `<i class="dot"></i>` : ""}${ic("next")}</a>`;
+}
+function volCard(a) {
+  const t = a.att || {}, d = t.data ? new Date(t.data + "T12:00") : null;
+  const righe = [["Quando", t.data ? volQuando(t) : ""], ["Ritrovo", t.ritrovo], ["Cosa portare", t.portare], ["Referente", t.referente], ["Servono", +t.posti ? t.posti + " volontari" : ""]].filter(x => x[1]);
+  return `<article class="vol-c${a.evidenza ? " ev" : ""}">
+    ${d ? `<div class="vol-d" aria-hidden="true"><small>${d.toLocaleDateString("it-IT", { weekday: "short" }).replace(".", "").toUpperCase()}</small><b>${d.getDate()}</b><small>${d.toLocaleDateString("it-IT", { month: "short" }).replace(".", "").toUpperCase()}</small></div>` : `<span class="ic vol-i">${ic("avvisi")}</span>`}
+    <div class="vol-b"><small>${esc((t.ambito || a.tipo || "Volontari").toUpperCase())}${a.evidenza ? " · IN EVIDENZA" : ""}</small><b>${esc(a.titolo)}</b>
+      ${righe.length ? `<dl class="vol-dl">${righe.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join("")}</dl>` : ""}
+      ${a.testo ? `<p class="lungo">${esc(a.testo)}</p>` : ""}<button type="button" class="leggi" data-vol="${esc(a.id)}" data-nf="${(a.foto || []).length}" hidden>Leggi tutto</button>
+      <div class="vol-az">${t.data ? `<button type="button" class="btn s vol-ics" data-ics="${esc(a.id)}">${ic("plus")} Aggiungi al calendario</button>` : ""}
+        <a class="btn s" href="${esc(volMail(a))}">${ic("avvisi")} ${t.data ? "Ci sono / scrivi al Comitato" : "Rispondi al Comitato"}</a>${a.link ? `<a href="${esc(a.link)}" target="_blank" rel="noopener">Approfondisci →</a>` : ""}</div></div></article>`;
+}
+function volMail(a) {
+  const v = ls.get("volontario", {}) || {}, p = ls.get("profilo", {}) || {}, nome = v.nome || (p.ricorda ? p.nome : "") || "";
+  const sogg = (a.att && a.att.data ? "Ci sono: " : "Volontari: ") + a.titolo + (a.att && a.att.data ? " (" + new Date(a.att.data + "T12:00").toLocaleDateString("it-IT") + ")" : "");
+  const corpo = "Buongiorno,\n" + (a.att && a.att.data ? "partecipo all'attività «" + a.titolo + "» del " + volQuando(a.att) + ".\n" : "scrivo per l'avviso «" + a.titolo + "».\n") + "\n" + (nome ? nome + "\n" : "") + (v.id ? "Iscrizione all'Albo n. " + v.id + "\n" : "");
+  return "mailto:" + EMAIL + "?subject=" + encodeURIComponent(sogg) + "&body=" + encodeURIComponent(corpo);
+}
+function volIcs(a) {
+  const t = a.att || {}; if (!t.data) return;
+  const d = t.data.replace(/-/g, ""), hh = (x) => x ? x.replace(":", "") + "00" : "";
+  const esc2 = (x) => String(x || "").replace(/\\/g, "\\\\").replace(/[,;]/g, m => "\\" + m).replace(/\n/g, "\\n");
+  const fine = t.inizio ? (t.fine || (String(Math.min(23, +t.inizio.slice(0, 2) + 2)).padStart(2, "0") + t.inizio.slice(2))) : "";
+  const giornoDopo = (() => { const x = new Date(t.data + "T12:00"); x.setDate(x.getDate() + 1); return x.toISOString().slice(0, 10).replace(/-/g, ""); })();
+  const ics = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Comitato Lavagnola//App Cittadino//IT", "CALSCALE:GREGORIAN", "BEGIN:VEVENT",
+    "UID:" + a.id + "@comitato-lavagnola", "DTSTAMP:" + new Date().toISOString().replace(/[-:]/g, "").replace(/\.\d+/, ""),
+    t.inizio ? "DTSTART;TZID=Europe/Rome:" + d + "T" + hh(t.inizio) : "DTSTART;VALUE=DATE:" + d,
+    t.inizio ? "DTEND;TZID=Europe/Rome:" + d + "T" + hh(fine) : "DTEND;VALUE=DATE:" + giornoDopo,
+    "SUMMARY:" + esc2(a.titolo), t.ritrovo ? "LOCATION:" + esc2(t.ritrovo) : "",
+    "DESCRIPTION:" + esc2([a.testo, t.portare ? "Cosa portare: " + t.portare : "", t.referente ? "Referente: " + t.referente : "", "Comitato Lavagnola & limitrofi"].filter(Boolean).join("\n")),
+    "BEGIN:VALARM", "TRIGGER:-PT12H", "ACTION:DISPLAY", "DESCRIPTION:" + esc2(a.titolo), "END:VALARM", "END:VEVENT", "END:VCALENDAR"].filter(Boolean).join("\r\n");
+  const u = URL.createObjectURL(new Blob([ics], { type: "text/calendar;charset=utf-8" })), l = document.createElement("a");
+  l.href = u; l.download = "attivita-volontari-" + t.data + ".ics"; document.body.append(l); l.click(); l.remove(); setTimeout(() => URL.revokeObjectURL(u), 5000);
+}
+function apriAvvisoVol(id) {
+  const a = (volCache().avvisi || []).find(x => String(x.id) === String(id)); if (!a) return;
+  const o = modale(`<div class="avv-full"><small style="color:#0f6b3a">${esc(((a.att && a.att.ambito) || "VOLONTARI").toUpperCase())}</small><h2>${esc(a.titolo)}</h2>
+    ${a.att && a.att.data ? `<p><b>${esc(volQuando(a.att))}</b>${a.att.ritrovo ? "<br>Ritrovo: " + esc(a.att.ritrovo) : ""}</p>` : ""}
+    ${(a.foto || []).length ? `<div class="avvf-l">${a.foto.map((f, i) => `<button type="button" class="avvf" data-foto="${esc(f)}" aria-label="Apri la foto ${i + 1}"><img alt="" hidden></button>`).join("")}</div>` : ""}
+    <div class="avv-full-t">${esc(a.testo)}</div></div><button type="button" class="btn p" id="avv-full-ok">Chiudi</button>`);
+  o.classList.add("full"); o.querySelector("#avv-full-ok").onclick = chiudiModale; o.onclick = (e) => { if (e.target === o) chiudiModale(); };
+  o.querySelectorAll(".avvf[data-foto]").forEach(b => { const im = b.querySelector("img"); fotoAvviso(b.dataset.foto).then(d => { if (d) { im.src = d; im.hidden = false; b.classList.add("ok"); } else b.classList.add("ko"); }); b.onclick = () => { if (im.src) b.classList.toggle("grande"); }; });
+}
+function volLega(box) {
+  box.querySelectorAll(".vol-c .leggi").forEach(b => { const p = b.previousElementSibling, nf = +b.dataset.nf || 0, oltre = !!(p && p.classList.contains("lungo") && p.scrollHeight > p.clientHeight + 2);
+    b.hidden = !oltre && !nf; b.textContent = (oltre ? "Leggi tutto" : "Apri la comunicazione") + (nf ? ` · ${nf} foto` : ""); b.onclick = () => apriAvvisoVol(b.dataset.vol); });
+  box.querySelectorAll(".vol-ics").forEach(b => b.onclick = () => { const a = (volCache().avvisi || []).find(x => x.id === b.dataset.ics); if (a) { volIcs(a); toast("Apri il file scaricato per aggiungerla al calendario."); } });
+}
+function scrVolontari(benvenuto) {
+  if (!sonoVolontario() && !benvenuto) {
+    app.innerHTML = `<main class="scr">${topbar("Volontari dell'Albo", "#home")}<div class="cnt">
+      <div class="note">${ic("volontari")}<span>Questa pagina si apre a chi si iscrive all'Albo dei Volontari da questo telefono: qui arrivano le attività e le comunicazioni del Comitato per i volontari.</span></div>
+      <a class="btn p" href="#modulo/albo">Iscriviti all'Albo dei Volontari</a>
+      ${ls.get("volontario", null) ? `<button type="button" class="btn s" id="vol-mostra">Mostra di nuovo la pagina (sono già iscritto)</button>` : ""}</div>${nav("")}</main>`;
+    const m = $("#vol-mostra"); if (m) m.onclick = () => { const v = ls.get("volontario", {}); delete v.nascosto; ls.set("volontario", v); scrVolontari(); };
+    return;
+  }
+  const v = ls.get("volontario", {}) || {}, u = ls.get("ultimo", null);
+  app.innerHTML = `<main class="scr">${topbar("Volontari dell'Albo", "#home", `<button type="button" class="ib" id="vol-agg" aria-label="Aggiorna">${ic("refresh")}</button>`)}<div class="cnt">
+    ${benvenuto && u && u.tipo === "albo" ? `<section class="vol-ok"><div class="ring sm"><div>${ic("check")}</div></div><div><b>Iscrizione inviata!</b><p>Il Comitato la esamina e ti conferma l'iscrizione all'Albo${u.email ? " via e-mail (ricevuta inviata a <b>" + esc(u.email) + "</b>)" : ""}. Da adesso in questa pagina trovi le attività e le comunicazioni per i volontari.</p>
+      <div class="code sm"><span class="hint">Numero di registrazione</span><b>${esc(u.id)}</b></div></div></section>` : ""}
+    <section class="sec"><div class="lbl">Prossime attività</div><div id="vol-p" class="avvl"><p class="hint">Caricamento…</p></div></section>
+    <section class="sec"><div class="lbl">Comunicazioni per i volontari</div><div id="vol-c" class="avvl"></div></section>
+    <div class="note">${ic("info")}<span>Le attività le pubblica il Direttivo. «Ci sono» prepara un'e-mail al Comitato con il tuo nome${v.id ? " e il numero d'iscrizione " + esc(v.id) : ""}: la invii tu. I minorenni partecipano con un adulto di riferimento.</span></div>
+    <p class="hint" id="vol-n">Gli avvisi si aggiornano quando apri questa pagina (serve la connessione); senza rete vedi gli ultimi scaricati.</p>
+    <div class="foot" style="flex-direction:column;padding:0"><a class="btn s" href="#avvisi">Avvisi per tutti i cittadini</a>
+      <button type="button" class="link" id="vol-nasc">Non sono più volontario: togli questa pagina</button></div>
+  </div>${nav("")}</main>`;
+  const disegna = (c, rete) => {
+    const { prossime, comunic } = volAttivita(c);
+    $("#vol-p").innerHTML = prossime.length ? prossime.map(volCard).join("") : `<p class="hint">${rete === false ? "Nessuna attività scaricata: controlla la connessione." : "Per ora nessuna attività in programma. Quando il Comitato ne organizza una la trovi qui."}</p>`;
+    $("#vol-c").innerHTML = comunic.length ? comunic.map(volCard).join("") : `<p class="hint">Nessuna comunicazione per i volontari.</p>`;
+    volLega(app);
+    if (c.t) $("#vol-n").textContent = "Aggiornati il " + new Date(c.t).toLocaleString("it-IT", { day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit" }) + ".";
+    ls.set("avvisiVolVisti", (c.avvisi || []).map(a => a.id));
+  };
+  disegna(volCache());
+  volScarica(true).then(c => disegna(c, c.t ? true : false));
+  $("#vol-agg").onclick = async () => { toast("Aggiornamento…"); disegna(await volScarica(true)); };
+  $("#vol-nasc").onclick = () => { const o = modale(`<h2>Togliere la pagina dei volontari?</h2><p>La pagina sparisce da questo telefono. Per uscire davvero dall'Albo scrivi al Comitato: l'iscrizione resta finché non la cancelli.</p>
+      <a class="btn p" href="mailto:${EMAIL}?subject=${encodeURIComponent("Cancellazione dall'Albo dei Volontari" + (v.id ? " – " + v.id : ""))}">Scrivi al Comitato per uscire dall'Albo</a>
+      <button type="button" class="btn s" id="vn-si">Togli solo la pagina</button><button type="button" class="btn s" id="vn-no">Annulla</button>`);
+    o.querySelector("#vn-no").onclick = chiudiModale; o.querySelector("#vn-si").onclick = () => { ls.set("volontario", Object.assign({}, v, { nascosto: true })); chiudiModale(); go("#home"); }; };
+}
 function scrAvvisi() {
   app.innerHTML = `<main class="scr"><div class="cnt">
     <div class="hello"><div style="flex:1"><h2>Avvisi</h2><div class="sub" style="margin:2px 0 0">Avvisi pubblicati dal Direttivo del Comitato e allerta meteo per la zona B.</div></div>
       <button type="button" class="ib" id="avv-agg" aria-label="Aggiorna">${ic("refresh")}</button></div>
-    <div id="avv-al"></div><div id="avv-l" class="avvl"><p class="hint">Caricamento…</p></div>
+    <div id="avv-al"></div>${sonoVolontario() ? `<a class="vol-home sm" href="#volontari"><span class="ic">${ic("volontari")}</span><span style="flex:1"><b>Avvisi per i volontari dell'Albo</b><span>Attività in programma e comunicazioni dedicate</span></span>${ic("next")}</a>` : ""}<div id="avv-l" class="avvl"><p class="hint">Caricamento…</p></div>
     <p class="hint" id="avv-n">Gli avvisi si aggiornano quando apri questa pagina (serve la connessione); senza rete vedi gli ultimi scaricati.</p>
   </div>${nav("#avvisi")}</main>`;
   const disegna = (c, rete) => {
@@ -1065,6 +1193,7 @@ function route() {
   else if (a === "allerta") scrAllerta();
   else if (a === "avvisi") scrAvvisi();
   else if (a === "profilo") scrProfilo();
+  else if (a === "volontari" && !PORT) scrVolontari(b === "benvenuto");
   else scrHome();
 }
 if (PORT) {
