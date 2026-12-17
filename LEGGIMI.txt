@@ -1,4 +1,4 @@
-APP CITTADINO 1.6 – Comitato Lavagnola & limitrofi
+APP CITTADINO 1.5 – Comitato Lavagnola & limitrofi
 
 App per tutti i cittadini, separata dal Portale e dal Gestionale. Grafica: progetto Figma «App Cittadini».
 Unico collegamento con il Comitato: i moduli inviati vanno all'archivio (indirizzo in config.js)
@@ -11,11 +11,4 @@ quello del Gestionale), ramo main, cartella / (root). Caricare TUTTI i file di q
 
 File: index.html, app.js (l'app), config.js (indirizzo archivio, dati allerta, date sportello annullate),
 leaflet.js/.css (mappa), sw.js (funzionamento senza rete), manifest.webmanifest e icone, logo.png.
-Link diretti: ./#modulo/segnalazione | proposte | rifiuti | adesione | albo   ·   ./#allerta   ·   ./#volontari
-
-Novità 1.6 – pagina «Volontari dell'Albo»: si apre da sola dopo l'iscrizione all'Albo fatta da questo telefono
-(anche per chi si era iscritto prima: si riconosce dalle «Inviate») e resta in Home con un riquadro verde.
-Mostra gli avvisi che il Direttivo pubblica nel Gestionale «Solo per i volontari dell'Albo»: attività con giorno,
-orario, ritrovo, cosa portare, referente e volontari che servono (aggiungibili al calendario del telefono, con
-«Ci sono» che prepara un'e-mail al Comitato) e comunicazioni senza data. Questi avvisi non compaiono negli Avvisi
-per tutti. Serve l'archivio 2.9.2 (…/exec?avvisi=volontari).
+Link diretti: ./#modulo/segnalazione | proposte | rifiuti | adesione | albo   ·   ./#allerta
