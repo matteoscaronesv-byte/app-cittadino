@@ -13,7 +13,7 @@ const GSR = () => !!(window.google && google.script && google.script.run);
 const HS = "https:" + "/" + "/";
 const LOGO = window.APP_LOGO || "logo.png";
 const CFG = window.APP_CITTADINO || {};
-const VERSIONE = "1.6";
+const VERSIONE = "1.7";
 const LS = SPER ? "ctcitsp_" : "ctcit_";             // memorie separate: le due app possono stare sullo stesso indirizzo GitHub
 const EMAIL = "quartierelavagnolacomitato@gmail.com";
 const ZONE = ["Lavagnola", "Valle Lavanestro (Montemoro, Maschio)", "Valle Letimbro (San Bernardo in Valle, Santuario, Cimavalle)",
@@ -55,6 +55,10 @@ const P = {
   share: '<path d="M12 3v12"/><path d="m8 7 4-4 4 4"/><path d="M8 11H6a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7a2 2 0 0 0-2-2h-2"/>',
   install: '<rect width="14" height="20" x="5" y="2" rx="2"/><path d="M12 7v7"/><path d="m9 11 3 3 3-3"/><path d="M10 18h4"/>',
   refresh: '<path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/>',
+  tessera: '<rect width="20" height="14" x="2" y="5" rx="2"/><path d="M2 10h20"/><path d="M6 15h4"/>',
+  cal: '<rect width="18" height="18" x="3" y="4" rx="2"/><path d="M16 2v4"/><path d="M8 2v4"/><path d="M3 10h18"/>',
+  doc: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M16 13H8"/><path d="M16 17H8"/>',
+  mail: '<rect width="20" height="16" x="2" y="4" rx="2"/><path d="m22 7-10 5L2 7"/>',
 };
 const ic = (n, cls = "") => `<svg class="i ${cls}" viewBox="0 0 24 24" aria-hidden="true">${P[n] || ""}</svg>`;
 
@@ -360,9 +364,9 @@ function scrHome() {
     ${standalone() ? "" : `<div id="inst-home">${boxInstalla()}</div>`}
     <section class="sec"><div class="lbl">Cosa vuoi fare?</div><div class="grid">
       ${ORDINE.map(k => { const F = FORMS[k]; return `<a class="mc ${F.col}" href="#modulo/${k}"><span class="ic">${ic(F.ic)}</span><span><b>${esc(F.tit)}</b><small>${esc(F.sub)}</small></span></a>`; }).join("")}
-      <a class="mc c-red" href="#allerta"><span class="ic">${ic("meteo")}</span><span><b>Allerta meteo</b><small>Livelli ARPAL, Letimbro e pioggia</small></span></a>
+      ${PORT ? `<a class="mc c-red" href="#allerta"><span class="ic">${ic("meteo")}</span><span><b>Allerta meteo</b><small>Livelli ARPAL, Letimbro e pioggia</small></span></a>` : casellaTessera()}
     </div></section>
-    ${volHomeHtml()}
+    ${tesVol() ? "" : volHomeHtml()}
     ${sportelloHtml()}
     <p class="hint" style="text-align:center">App Cittadino${SPER ? " Sperimentale" : ""} ${VERSIONE} · <a href="#profilo">Informativa e contatti</a></p>
   </div>${nav("#home")}</main>`;
@@ -676,7 +680,7 @@ function scrInviate() {
   </div>${nav("#inviate")}</main>`;
 }
 
-function scrProfilo() {
+function scrProfilo(sub) {
   const p = ls.get("profilo", {}) || {};
   app.innerHTML = `<main class="scr"><div class="cnt">
     <div><h2 class="h2" style="font-size:24px">Profilo</h2><p class="sub">Impostazioni salvate solo su questo telefono.</p></div>
@@ -686,6 +690,10 @@ function scrProfilo() {
         <div class="f"><label for="p_nome">Nome e cognome</label><input class="in" id="p_nome" autocomplete="name" value="${esc(p.nome || "")}"></div>
         <div class="f"><label for="p_email">E-mail</label><input class="in" id="p_email" type="email" autocomplete="email" value="${esc(p.email || "")}"></div>
         <div class="f"><label for="p_tel">Telefono</label><input class="in" id="p_tel" type="tel" autocomplete="tel" value="${esc(p.telefono || "")}"></div></div></section>
+    <section class="card" id="tes-sec"><div class="kick">Le mie tessere</div>
+      ${tessere().length ? tessere().map((t, i) => `<a class="rowl" href="#tessera/${i}"><span class="tes-sw" style="background:${tt(t).sw}"></span><span style="flex:1"><b>${esc(tt(t).tit)}</b><small>${esc(t.codice)} · ${esc(attiva(t) ? (t.tipo === "volontario" ? "Albo dei Volontari" : "Aderente al Comitato") : t.stato)}</small></span>${ic("next")}</a>`).join("")
+        : `<p style="margin:0;font-size:13.5px;line-height:1.5">Se sei aderente al Comitato o iscritto all'Albo dei Volontari, aggiungi qui la tessera con il codice di attivazione che ti ha dato il Comitato. ${""}La tessera volontario apre la pagina dei volontari: attività, avvisi e risposte al Comitato.</p>`}
+      <a class="btn ${tessere().length ? "s" : "p"}" href="#tessera-aggiungi">${ic("plus")} Aggiungi una tessera</a></section>
     <section class="card"><div class="kick">Informativa sui dati personali</div><p style="margin:0;font-size:13.5px;line-height:1.5">${esc(INFO("gestire le segnalazioni, le proposte e le altre richieste inviate con questa app"))}</p>
       <button type="button" class="btn s" id="inf-full">Leggi l'informativa completa${STATO && STATO.informativa_versione ? " (versione " + esc(STATO.informativa_versione) + ")" : ""}</button>
       <p class="hint" style="margin:0">L'app invia i moduli all'archivio riservato del Comitato e non legge né conserva dati di altre persone.</p></section>
@@ -697,11 +705,13 @@ function scrProfilo() {
     <p class="hint" style="text-align:center">Comitato Lavagnola &amp; limitrofi · App Cittadino ${VERSIONE}</p>
   </div>${nav("#profilo")}</main>`;
   legaInstalla(app);
+  if (sub === "tessere") { const t = $("#tes-sec"); if (t) { t.classList.add("evid"); setTimeout(() => t.scrollIntoView({ block: "start", behavior: "smooth" }), 60); } }
+  if (navigator.onLine !== false && tessere().length) aggiornaTessere().then(c => { if (c && /^#profilo/.test(location.hash)) scrProfilo(); });
   $("#inf-full").onclick = informativaCompleta;
   const salva = () => { const q = { ricorda: $("#ric").checked, nome: $("#p_nome").value.trim(), email: $("#p_email").value.trim(), telefono: $("#p_tel").value.trim() }; if (!q.ricorda) { q.nome = q.email = q.telefono = ""; } ls.set("profilo", q); $("#dati").hidden = !q.ricorda; };
   $("#ric").onchange = salva; ["#p_nome", "#p_email", "#p_tel"].forEach(s => $(s).oninput = salva);
   $("#cancella").onclick = () => {
-    modale(`<h2>Cancellare i dati?</h2><p>Si cancellano da questo telefono le bozze, i tuoi dati salvati e l'elenco dei moduli inviati. I moduli già inviati restano al Comitato.</p><button type="button" class="btn d" id="si">Cancella</button><button type="button" class="btn s" id="no">Annulla</button>`);
+    modale(`<h2>Cancellare i dati?</h2><p>Si cancellano da questo telefono le bozze, i tuoi dati salvati, l'elenco dei moduli inviati e le tessere. I moduli già inviati restano al Comitato; le tessere si riattivano solo con un nuovo codice del Comitato.</p><button type="button" class="btn d" id="si">Cancella</button><button type="button" class="btn s" id="no">Annulla</button>`);
     $("#si").onclick = () => { Object.keys(localStorage).filter(k => k.startsWith(LS)).forEach(k => localStorage.removeItem(k)); chiudiModale(); toast("Dati cancellati."); scrProfilo(); };
     $("#no").onclick = chiudiModale;
   };
@@ -790,6 +800,7 @@ function caricaFotoAvvisi(box) {
    orario, ritrovo, cosa portare e referente; si aggiungono al calendario del telefono e si risponde al Comitato per e-mail. */
 function sonoVolontario() {
   if (PORT) return false;
+  if (tesVol()) return true;
   const v = ls.get("volontario", null); if (v) return !v.nascosto;
   const x = (ls.get("inviate", []) || []).find(i => i.tipo === "albo");
   if (x) { ls.set("volontario", { id: x.id, data: x.data, nome: "" }); return true; }
@@ -819,6 +830,17 @@ function volQuando(t) {
   const g = new Date(t.data + "T12:00").toLocaleDateString("it-IT", { weekday: "long", day: "numeric", month: "long" });
   return g.replace(/^./, x => x.toUpperCase()) + (t.inizio ? ", dalle " + t.inizio + (t.fine ? " alle " + t.fine : "") : "");
 }
+/* 1.7 casella della tessera in Home (al posto di «Allerta meteo», che resta nella striscia in alto e nel menu):
+   senza tessera porta al Profilo per aggiungerla; con la tessera volontario diventa la casella dei volontari */
+function casellaTessera() {
+  const v = tesVol();
+  if (v) { const { prossime } = volAttivita(volCache()), p = prossime[0], n = volNuovi();
+    return `<a class="mc c-vol" href="#volontari" id="mc-vol"><span class="ic">${ic("volontari")}${n ? `<i class="dot" aria-label="${n} novità"></i>` : ""}</span><span><b>Volontari</b><small>${p ? esc(p.titolo) : "Attività e avvisi del Comitato"}</small></span></a>`; }
+  const l = tessere().filter(attiva);
+  return l.length ? `<a class="mc c-tes" href="#tessere" id="mc-tes"><span class="ic">${ic("tessera")}</span><span><b>La mia tessera</b><small>${esc(l.map(t => tt(t).tit.replace("Tessera ", "")).join(" e "))} · mostra il QR</small></span></a>`
+    : `<a class="mc c-tes" href="#profilo/tessere" id="mc-tes"><span class="ic">${ic("tessera")}</span><span><b>Aggiungi la tessera</b><small>Aderenti e volontari: scrivi il codice</small></span></a>`;
+}
+const tesVol = () => PORT ? null : tessere().find(t => t.tipo === "volontario" && t.stato === "Attiva");
 function volHomeHtml() {
   if (!sonoVolontario()) return "";
   const { prossime } = volAttivita(volCache()), p = prossime[0], n = volNuovi();
@@ -827,14 +849,47 @@ function volHomeHtml() {
 }
 function volCard(a) {
   const t = a.att || {}, d = t.data ? new Date(t.data + "T12:00") : null;
-  const righe = [["Quando", t.data ? volQuando(t) : ""], ["Ritrovo", t.ritrovo], ["Cosa portare", t.portare], ["Referente", t.referente], ["Servono", +t.posti ? t.posti + " volontari" : ""]].filter(x => x[1]);
+  const righe = [["Quando", t.data ? volQuando(t) : ""], ["Ritrovo", t.ritrovo], ["Cosa portare", t.portare], [(t.referenti && t.referenti.length > 1) || / e /.test(t.referente || "") ? "Referenti" : "Referente", t.referente], ["Servono", +t.posti ? t.posti + " volontari" : ""]].filter(x => x[1]);
   return `<article class="vol-c${a.evidenza ? " ev" : ""}">
     ${d ? `<div class="vol-d" aria-hidden="true"><small>${d.toLocaleDateString("it-IT", { weekday: "short" }).replace(".", "").toUpperCase()}</small><b>${d.getDate()}</b><small>${d.toLocaleDateString("it-IT", { month: "short" }).replace(".", "").toUpperCase()}</small></div>` : `<span class="ic vol-i">${ic("avvisi")}</span>`}
     <div class="vol-b"><small>${esc((t.ambito || a.tipo || "Volontari").toUpperCase())}${a.evidenza ? " · IN EVIDENZA" : ""}</small><b>${esc(a.titolo)}</b>
       ${righe.length ? `<dl class="vol-dl">${righe.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join("")}</dl>` : ""}
       ${a.testo ? `<p class="lungo">${esc(a.testo)}</p>` : ""}<button type="button" class="leggi" data-vol="${esc(a.id)}" data-nf="${(a.foto || []).length}" hidden>Leggi tutto</button>
-      <div class="vol-az">${t.data ? `<button type="button" class="btn s vol-ics" data-ics="${esc(a.id)}">${ic("plus")} Aggiungi al calendario</button>` : ""}
-        <a class="btn s" href="${esc(volMail(a))}">${ic("avvisi")} ${t.data ? "Ci sono / scrivi al Comitato" : "Rispondi al Comitato"}</a>${a.link ? `<a href="${esc(a.link)}" target="_blank" rel="noopener">Approfondisci →</a>` : ""}</div></div></article>`;
+      ${volMiaHtml(a)}
+      <div class="vol-az">${tesVol() ? `<button type="button" class="btn ${volMie()[a.id] ? "s" : "p"} vol-risp" data-risp="${esc(a.id)}">${ic("avvisi")} ${volMie()[a.id] ? "Cambia la risposta" : t.data ? "Rispondi: partecipi?" : "Rispondi al Comitato"}</button>`
+          : `<a class="btn s" href="${esc(volMail(a))}">${ic("avvisi")} ${t.data ? "Ci sono / scrivi al Comitato" : "Rispondi al Comitato"}</a>`}
+        ${t.data ? `<button type="button" class="btn s vol-ics" data-ics="${esc(a.id)}">${ic("plus")} Aggiungi al calendario</button>` : ""}${a.link ? `<a href="${esc(a.link)}" target="_blank" rel="noopener">Approfondisci →</a>` : ""}</div></div></article>`;
+}
+/* 1.7 risposte dei volontari con la tessera: disponibilità (attività con una data) e testo, inviati all'archivio
+   (azione pubblica «vol_risposta», controllata con la tessera e il telefono collegato). Restano anche su questo telefono. */
+const VDISP = { si: ["Partecipo", "v"], forse: ["Forse", "a"], no: ["Non posso", "r"] };
+const volMie = () => ls.get("risposteVol", {}) || {};
+function volMiaHtml(a) { const r = volMie()[a.id]; if (!r) return "";
+  return `<div class="vol-mia"><small>LA TUA RISPOSTA · ${esc(r.agg || "")}</small>${r.disp ? `<b class="vd-${VDISP[r.disp][1]}">${esc(VDISP[r.disp][0])}</b>` : ""}${r.testo ? `<p>${esc(r.testo)}</p>` : ""}</div>`; }
+async function volSincMie() {
+  const t = tesVol(); if (!t || !API || navigator.onLine === false) return false;
+  try { const r = await pubblica("vol_mie", { codice: t.codice }); const m = {}; (r.risposte || []).forEach(x => { m[x.avviso] = { disp: x.disp, testo: x.testo, agg: x.agg }; });
+    const prima = JSON.stringify(volMie()); ls.set("risposteVol", m); return prima !== JSON.stringify(m); } catch (e) { return false; }
+}
+function volRispondi(id, dopo) {
+  const a = (volCache().avvisi || []).find(x => String(x.id) === String(id)), t = tesVol(); if (!a || !t) return;
+  const att = !!(a.att && a.att.data), r0 = volMie()[a.id] || {}; let disp = r0.disp || "";
+  const o = modale(`<h2>${att ? "Partecipi all'attività?" : "Rispondi al Comitato"}</h2><p class="sub" style="margin:0 0 6px">${esc(a.titolo)}${att ? " · " + esc(volQuando(a.att)) : ""}</p>
+    ${att ? `<div class="vr-d" role="radiogroup" aria-label="Disponibilità">${Object.keys(VDISP).map(k => `<button type="button" class="vr-o vd-${VDISP[k][1]}" data-d="${k}" aria-pressed="${disp === k}">${esc(VDISP[k][0])}</button>`).join("")}</div>` : ""}
+    <label class="vr-l" for="vr-t">${att ? "Messaggio per i referenti (facoltativo)" : "Il tuo messaggio"}</label>
+    <textarea class="in" id="vr-t" rows="4" maxlength="500" placeholder="${att ? "es. arrivo alle 9:30, porto due rastrelli" : "Scrivi qui la tua risposta"}">${esc(r0.testo || "")}</textarea>
+    <p class="hint" style="margin:0">La risposta arriva ai Coordinatori e ai referenti dell'attività con il nome della tessera ${esc(t.codice)}. Puoi cambiarla finché l'attività è in programma.</p>
+    <button type="button" class="btn p" id="vr-ok">Invia la risposta</button><button type="button" class="btn s" id="vr-no">Annulla</button>`);
+  const ok = o.querySelector("#vr-ok"), ta = o.querySelector("#vr-t");
+  const agg = () => { ok.disabled = att ? !disp : !ta.value.trim(); };
+  o.querySelectorAll(".vr-o").forEach(b => b.onclick = () => { disp = b.dataset.d; o.querySelectorAll(".vr-o").forEach(x => x.setAttribute("aria-pressed", x === b ? "true" : "false")); agg(); });
+  ta.oninput = agg; agg();
+  o.querySelector("#vr-no").onclick = chiudiModale;
+  ok.onclick = async () => { ok.disabled = true; ok.textContent = "Invio…";
+    try { const r = await pubblica("vol_risposta", { codice: t.codice, avviso: a.id, disp, testo: ta.value.trim() });
+      const m = volMie(); m[a.id] = { disp: r.risposta.disp, testo: r.risposta.testo, agg: r.risposta.agg }; ls.set("risposteVol", m);
+      chiudiModale(); toast("Risposta inviata al Comitato."); if (dopo) dopo(); }
+    catch (e) { toast(e.rete ? "Senza rete la risposta non parte: riprova quando sei connesso." : e.message); ok.disabled = false; ok.textContent = "Invia la risposta"; if (/non è più|non è collegata|tessera volontario attiva/.test(e.message)) aggiornaTessere(); } };
 }
 function volMail(a) {
   const v = ls.get("volontario", {}) || {}, p = ls.get("profilo", {}) || {}, nome = v.nome || (p.ricorda ? p.nome : "") || "";
@@ -870,6 +925,7 @@ function apriAvvisoVol(id) {
 function volLega(box) {
   box.querySelectorAll(".vol-c .leggi").forEach(b => { const p = b.previousElementSibling, nf = +b.dataset.nf || 0, oltre = !!(p && p.classList.contains("lungo") && p.scrollHeight > p.clientHeight + 2);
     b.hidden = !oltre && !nf; b.textContent = (oltre ? "Leggi tutto" : "Apri la comunicazione") + (nf ? ` · ${nf} foto` : ""); b.onclick = () => apriAvvisoVol(b.dataset.vol); });
+  box.querySelectorAll(".vol-risp").forEach(b => b.onclick = () => volRispondi(b.dataset.risp, () => { const c = volCache(); if (/^#volontari/.test(location.hash)) route(); }));
   box.querySelectorAll(".vol-ics").forEach(b => b.onclick = () => { const a = (volCache().avvisi || []).find(x => x.id === b.dataset.ics); if (a) { volIcs(a); toast("Apri il file scaricato per aggiungerla al calendario."); } });
 }
 function scrVolontari(benvenuto) {
@@ -883,14 +939,16 @@ function scrVolontari(benvenuto) {
   }
   const v = ls.get("volontario", {}) || {}, u = ls.get("ultimo", null);
   app.innerHTML = `<main class="scr">${topbar("Volontari dell'Albo", "#home", `<button type="button" class="ib" id="vol-agg" aria-label="Aggiorna">${ic("refresh")}</button>`)}<div class="cnt">
+    ${tesVol() ? `<a class="vol-tes" href="#tessera/${tessere().indexOf(tesVol())}"><i></i><span><b>Tessera volontario ${esc(tesVol().codice)}</b><small>${esc(tesVol().nome)} · mostra il QR al referente</small></span>${ic("next")}</a>` : ""}
     ${benvenuto && u && u.tipo === "albo" ? `<section class="vol-ok"><div class="ring sm"><div>${ic("check")}</div></div><div><b>Iscrizione inviata!</b><p>Il Comitato la esamina e ti conferma l'iscrizione all'Albo${u.email ? " via e-mail (ricevuta inviata a <b>" + esc(u.email) + "</b>)" : ""}. Da adesso in questa pagina trovi le attività e le comunicazioni per i volontari.</p>
       <div class="code sm"><span class="hint">Numero di registrazione</span><b>${esc(u.id)}</b></div></div></section>` : ""}
     <section class="sec"><div class="lbl">Prossime attività</div><div id="vol-p" class="avvl"><p class="hint">Caricamento…</p></div></section>
     <section class="sec"><div class="lbl">Comunicazioni per i volontari</div><div id="vol-c" class="avvl"></div></section>
-    <div class="note">${ic("info")}<span>Le attività le pubblica il Direttivo. «Ci sono» prepara un'e-mail al Comitato con il tuo nome${v.id ? " e il numero d'iscrizione " + esc(v.id) : ""}: la invii tu. I minorenni partecipano con un adulto di riferimento.</span></div>
+    ${tesVol() ? `<div class="note">${ic("info")}<span>Le attività le pubblica il Direttivo. Con la tessera volontario ${esc(tesVol().codice)} rispondi da qui: «Partecipo», «Forse» o «Non posso» e un messaggio per i referenti. I minorenni partecipano con un adulto di riferimento.</span></div>`
+      : `<div class="note">${ic("info")}<span>Le attività le pubblica il Direttivo. «Ci sono» prepara un'e-mail al Comitato con il tuo nome${v.id ? " e il numero d'iscrizione " + esc(v.id) : ""}: la invii tu. Con la <b>tessera volontario</b> rispondi direttamente dall'app.</span></div><a class="btn s" href="#tessera-aggiungi">${ic("plus")} Aggiungi la tessera volontario</a>`}
     <p class="hint" id="vol-n">Gli avvisi si aggiornano quando apri questa pagina (serve la connessione); senza rete vedi gli ultimi scaricati.</p>
     <div class="foot" style="flex-direction:column;padding:0"><a class="btn s" href="#avvisi">Avvisi per tutti i cittadini</a>
-      <button type="button" class="link" id="vol-nasc">Non sono più volontario: togli questa pagina</button></div>
+      ${tesVol() ? "" : `<button type="button" class="link" id="vol-nasc">Non sono più volontario: togli questa pagina</button>`}</div>
   </div>${nav("")}</main>`;
   const disegna = (c, rete) => {
     const { prossime, comunic } = volAttivita(c);
@@ -902,8 +960,9 @@ function scrVolontari(benvenuto) {
   };
   disegna(volCache());
   volScarica(true).then(c => disegna(c, c.t ? true : false));
+  volSincMie().then(c => { if (c && /^#volontari/.test(location.hash)) disegna(volCache()); });
   $("#vol-agg").onclick = async () => { toast("Aggiornamento…"); disegna(await volScarica(true)); };
-  $("#vol-nasc").onclick = () => { const o = modale(`<h2>Togliere la pagina dei volontari?</h2><p>La pagina sparisce da questo telefono. Per uscire davvero dall'Albo scrivi al Comitato: l'iscrizione resta finché non la cancelli.</p>
+  if ($("#vol-nasc")) $("#vol-nasc").onclick = () => { const o = modale(`<h2>Togliere la pagina dei volontari?</h2><p>La pagina sparisce da questo telefono. Per uscire davvero dall'Albo scrivi al Comitato: l'iscrizione resta finché non la cancelli.</p>
       <a class="btn p" href="mailto:${EMAIL}?subject=${encodeURIComponent("Cancellazione dall'Albo dei Volontari" + (v.id ? " – " + v.id : ""))}">Scrivi al Comitato per uscire dall'Albo</a>
       <button type="button" class="btn s" id="vn-si">Togli solo la pagina</button><button type="button" class="btn s" id="vn-no">Annulla</button>`);
     o.querySelector("#vn-no").onclick = chiudiModale; o.querySelector("#vn-si").onclick = () => { ls.set("volontario", Object.assign({}, v, { nascosto: true })); chiudiModale(); go("#home"); }; };
@@ -1174,6 +1233,290 @@ document.addEventListener("visibilitychange", () => { if (document.visibilitySta
 /* ---------------- percorsi ---------------- */
 let HASH = "";
 function go(h) { h = String(h || "").replace(/^#/, ""); if (PORT) { HASH = h; route(); window.scrollTo(0, 0); } else location.hash = "#" + h; }
+/* ---------------- QR (codifica byte, correzione M), sul telefono: nessun dato esce dall'app ----------------
+   Riduzione dell'algoritmo pubblico di Project Nayuki (licenza MIT). */
+const QR = (() => {
+  const ECC = [-1, 10, 16, 26, 18, 24, 16, 18, 22, 22, 26, 30, 22, 22, 24, 24, 28, 28, 26, 26, 26, 26, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28];
+  const BLK = [-1, 1, 1, 1, 2, 2, 4, 4, 4, 5, 5, 5, 8, 9, 9, 10, 10, 11, 13, 14, 16, 17, 17, 18, 20, 21, 23, 25, 26, 28, 29, 31, 33, 35, 37, 38, 40, 43, 45, 47, 49];
+  const raw = (v) => { let r = (16 * v + 128) * v + 64; if (v >= 2) { const n = Math.floor(v / 7) + 2; r -= (25 * n - 10) * n - 55; if (v >= 7) r -= 36; } return r; };
+  const dataCw = (v) => Math.floor(raw(v) / 8) - ECC[v] * BLK[v];
+  const mul = (x, y) => { let z = 0; for (let i = 7; i >= 0; i--) { z = (z << 1) ^ ((z >>> 7) * 0x11D); z ^= ((y >>> i) & 1) * x; } return z & 0xFF; };
+  const divisor = (d) => { const r = new Array(d).fill(0); r[d - 1] = 1; let root = 1; for (let i = 0; i < d; i++) { for (let j = 0; j < r.length; j++) { r[j] = mul(r[j], root); if (j + 1 < r.length) r[j] ^= r[j + 1]; } root = mul(root, 0x02); } return r; };
+  const remainder = (data, div) => { const r = div.map(() => 0); for (const b of data) { const f = b ^ r.shift(); r.push(0); div.forEach((c, i) => r[i] ^= mul(c, f)); } return r; };
+  const align = (v) => { if (v === 1) return []; const n = Math.floor(v / 7) + 2, step = v === 32 ? 26 : Math.ceil((v * 4 + 4) / (n * 2 - 2)) * 2, out = [6]; for (let p = v * 4 + 10; out.length < n; p -= step) out.splice(1, 0, p); return out; };
+  function make(text) {
+    const bytes = Array.from(new TextEncoder().encode(String(text)));
+    let v = 1; for (; v <= 40; v++) { const cc = v < 10 ? 8 : 16; if (4 + cc + bytes.length * 8 <= dataCw(v) * 8) break; }
+    if (v > 40) throw new Error("Testo troppo lungo per il QR");
+    const bits = []; const put = (val, n) => { for (let i = n - 1; i >= 0; i--) bits.push((val >>> i) & 1); };
+    put(4, 4); put(bytes.length, v < 10 ? 8 : 16); bytes.forEach(b => put(b, 8));
+    const cap = dataCw(v) * 8; put(0, Math.min(4, cap - bits.length)); put(0, (8 - bits.length % 8) % 8);
+    for (let p = 0xEC; bits.length < cap; p ^= 0xEC ^ 0x11) put(p, 8);
+    const dat = []; for (let i = 0; i < bits.length; i += 8) dat.push(bits.slice(i, i + 8).reduce((a, b) => a << 1 | b, 0));
+    const nb = BLK[v], ec = ECC[v], rw = Math.floor(raw(v) / 8), ns = nb - rw % nb, sl = Math.floor(rw / nb), dv = divisor(ec), blocks = [];
+    for (let i = 0, k = 0; i < nb; i++) { const d = dat.slice(k, k + sl - ec + (i < ns ? 0 : 1)); k += d.length; const e = remainder(d, dv); if (i < ns) d.push(0); blocks.push(d.concat(e)); }
+    const all = []; for (let i = 0; i < blocks[0].length; i++) blocks.forEach((b, j) => { if (i !== sl - ec || j >= ns) all.push(b[i]); });
+    const S = v * 4 + 17, m = [...Array(S)].map(() => new Array(S).fill(false)), fn = [...Array(S)].map(() => new Array(S).fill(false));
+    const set = (x, y, d) => { m[y][x] = d; fn[y][x] = true; };
+    for (let i = 0; i < S; i++) { set(6, i, i % 2 === 0); set(i, 6, i % 2 === 0); }
+    const finder = (x, y) => { for (let dy = -4; dy <= 4; dy++) for (let dx = -4; dx <= 4; dx++) { const d = Math.max(Math.abs(dx), Math.abs(dy)), xx = x + dx, yy = y + dy; if (xx >= 0 && xx < S && yy >= 0 && yy < S) set(xx, yy, d !== 2 && d !== 4); } };
+    finder(3, 3); finder(S - 4, 3); finder(3, S - 4);
+    const ap = align(v), na = ap.length;
+    for (let i = 0; i < na; i++) for (let j = 0; j < na; j++) { if ((i === 0 && j === 0) || (i === 0 && j === na - 1) || (i === na - 1 && j === 0)) continue;
+      for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) set(ap[i] + dx, ap[j] + dy, Math.max(Math.abs(dx), Math.abs(dy)) !== 1); }
+    const fmt = (mask) => { const d = (0 << 3) | mask; let r = d; for (let i = 0; i < 10; i++) r = (r << 1) ^ ((r >>> 9) * 0x537); const b = ((d << 10) | r) ^ 0x5412;   // livello M = 00
+      for (let i = 0; i <= 5; i++) set(8, i, ((b >>> i) & 1) === 1); set(8, 7, ((b >>> 6) & 1) === 1); set(8, 8, ((b >>> 7) & 1) === 1); set(7, 8, ((b >>> 8) & 1) === 1);
+      for (let i = 9; i < 15; i++) set(14 - i, 8, ((b >>> i) & 1) === 1);
+      for (let i = 0; i < 8; i++) set(S - 1 - i, 8, ((b >>> i) & 1) === 1); for (let i = 8; i < 15; i++) set(8, S - 15 + i, ((b >>> i) & 1) === 1); set(8, S - 8, true); };
+    fmt(0);
+    if (v >= 7) { let r = v; for (let i = 0; i < 12; i++) r = (r << 1) ^ ((r >>> 11) * 0x1F25); const b = (v << 12) | r;
+      for (let i = 0; i < 18; i++) { const bt = ((b >>> i) & 1) === 1, a = S - 11 + i % 3, c = Math.floor(i / 3); set(a, c, bt); set(c, a, bt); } }
+    let i = 0;
+    for (let right = S - 1; right >= 1; right -= 2) { if (right === 6) right = 5;
+      for (let vert = 0; vert < S; vert++) for (let j = 0; j < 2; j++) { const x = right - j, up = ((right + 1) & 2) === 0, y = up ? S - 1 - vert : vert;
+        if (!fn[y][x] && i < all.length * 8) { m[y][x] = ((all[i >>> 3] >>> (7 - (i & 7))) & 1) === 1; i++; } } }
+    const MASK = [(x, y) => (x + y) % 2, (x, y) => y % 2, (x, y) => x % 3, (x, y) => (x + y) % 3, (x, y) => (Math.floor(x / 3) + Math.floor(y / 2)) % 2, (x, y) => x * y % 2 + x * y % 3, (x, y) => (x * y % 2 + x * y % 3) % 2, (x, y) => ((x + y) % 2 + x * y % 3) % 2];
+    const applica = (k) => { for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) if (!fn[y][x] && MASK[k](x, y) === 0) m[y][x] = !m[y][x]; };
+    const penalita = () => { let p = 0;
+      const linee = (get) => { for (let a = 0; a < S; a++) { let run = 1; for (let b = 1; b <= S; b++) { if (b < S && get(a, b) === get(a, b - 1)) run++; else { if (run >= 5) p += run - 2; run = 1; } }
+        for (let b = 0; b + 10 < S + 4; b++) { const seq = [1, 0, 1, 1, 1, 0, 1].map(Boolean); const w = (k) => k < 0 || k >= S ? false : get(a, k);
+          let ok = true; for (let k = 0; k < 7; k++) if (w(b + k) !== seq[k]) { ok = false; break; }
+          if (ok && ((!w(b - 1) && !w(b - 2) && !w(b - 3) && !w(b - 4)) || (!w(b + 7) && !w(b + 8) && !w(b + 9) && !w(b + 10)))) p += 40; } } };
+      linee((a, b) => m[a][b]); linee((a, b) => m[b][a]);
+      for (let y = 0; y < S - 1; y++) for (let x = 0; x < S - 1; x++) { const c = m[y][x]; if (c === m[y][x + 1] && c === m[y + 1][x] && c === m[y + 1][x + 1]) p += 3; }
+      let dk = 0; m.forEach(r => r.forEach(c => { if (c) dk++; })); p += (Math.ceil(Math.abs(dk * 20 - S * S * 10) / (S * S)) - 1) * 10; return p; };
+    let best = 0, min = Infinity;
+    for (let k = 0; k < 8; k++) { applica(k); fmt(k); const p = penalita(); if (p < min) { min = p; best = k; } applica(k); }
+    applica(best); fmt(best);
+    return m;
+  }
+  function svg(text, px = 6) {
+    const m = make(text), S = m.length, q = 4, n = S + q * 2; let d = "";
+    m.forEach((r, y) => r.forEach((c, x) => { if (c) d += `M${x + q} ${y + q}h1v1h-1z`; }));
+    return `<svg viewBox="0 0 ${n} ${n}" width="${n * px}" height="${n * px}" shape-rendering="crispEdges" role="img" aria-label="Codice QR"><rect width="${n}" height="${n}" fill="#fff"/><path d="${d}" fill="#101623"/></svg>`;
+  }
+  return { make, svg };
+})();
+
+/* ================= 1.7 TESSERE nell'App Cittadino (grafica Figma: «Le mie tessere», sezioni 1, 5, 6 e 8) =================
+   Inserito in tutte le costruzioni dell'App Cittadino (non nel Portale, dove le pagine non si aprono).
+   Tessera aderente e tessera volontario: si aggiungono con il codice di attivazione (azione pubblica «tessera_attiva»),
+   si mostrano con il QR, si possono cancellare. La tessera aderente per ora non dà altre funzioni nell'app; la tessera
+   volontario apre la pagina «Volontari dell'Albo», dove si risponde agli avvisi del Comitato con la disponibilità e un testo. */
+const LOGO_B = "logo-bianco.png";
+/* ---------- pezzi comuni (stile Figma) ---------- */
+/* pagina: g = fondo grigio (#F6F7F9) come le voci del menu, altrimenti bianco come i passaggi */
+let NAVF = (on) => nav(on === "#tessere" ? "#profilo" : on), TES_BACK = "#profilo";      // il Prototipo usa il suo menu
+const pagina = (corpo, navOn, g) => { app.innerHTML = `<main class="scr ps${g ? " g" : ""}"><div class="pc">${corpo}</div>${navOn === false ? "" : NAVF(navOn)}</main>`; window.scrollTo(0, 0); };
+const titolo = (t, s) => `<div class="pzh"><h1>${esc(t)}</h1>${s ? `<p>${esc(s)}</p>` : ""}</div>`;
+const testata = (t, s, back) => `<div class="pzt"><a class="pbk" href="${back}" aria-label="Indietro">${ic("back")}</a><div><h1>${esc(t)}</h1>${s ? `<p>${esc(s)}</p>` : ""}</div></div>`;
+const sez = (t) => `<h2 class="psz">${esc(t)}</h2>`;
+const nota = (t, tono) => `<div class="pno${tono ? " " + tono : ""}">${t}</div>`;
+/* righe: { h: href | b: id pulsante, i: icona, bg/col: colori dell'icona, t, s, rosso, chev } */
+function righe(L) {
+  return `<div class="prc">${L.map(r => {
+    const tag = r.h ? `a href="${r.h}"` : `button type="button" id="${r.b}"`, fine = r.h ? "a" : "button";
+    return `<${tag} class="prr"><span class="pri" style="${r.sw ? "background:none;" : r.bg ? "background:" + r.bg + ";" : ""}${r.col ? "color:" + r.col : ""}">${r.sw ? `<i style="background:${r.sw}"></i>` : ic(r.i)}</span><span class="prt"><b${r.rosso ? ' class="ro"' : ""}>${esc(r.t)}</b>${r.s ? `<small>${esc(r.s)}</small>` : ""}</span>${r.pill || ""}${r.chev === false ? "" : ic("next", "prch")}</${fine}>`;
+  }).join("")}</div>`;
+}
+const pill = (t, tono) => `<span class="ppl ${tono || ""}">${esc(t)}</span>`;
+const dati = (L) => `<div class="pdt">${L.filter(r => r[1] !== "" && r[1] != null).map(([k, v, raw]) => `<div><span>${esc(k)}</span>${raw ? v : `<b>${esc(v)}</b>`}</div>`).join("")}</div>`;
+const ricevuta = (L) => `<div class="prv">${L.map(([k, v]) => `<div><span>${esc(k)}</span><b>${esc(v)}</b></div>`).join("")}</div>`;
+const pFatto = (t, s, grigio) => `<div class="pok"><span class="pokc${grigio ? " gr" : ""}"><i>${ic("check")}</i></span><h1>${esc(t)}</h1>${s ? `<p>${esc(s)}</p>` : ""}</div>`;
+const dIt = (d) => { const s = String(d || ""); const m = s.match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? m[3] + "/" + m[2] + "/" + m[1] : s.slice(0, 10); };
+const pOra = () => new Date().toLocaleString("it-IT", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" }).replace(",", " ·");
+const profilo = () => ls.get("profilo", {}) || {};
+
+/* ---------- tessere sul telefono ---------- */
+function telefonoId() { let d = ls.get("telefono", ""); if (!d) { const a = new Uint8Array(16); crypto.getRandomValues(a); d = "T" + Array.from(a, b => b.toString(16).padStart(2, "0")).join(""); ls.set("telefono", d); } return d; }
+const tessere = () => ls.get("tessere", []) || [];
+const salvaTessere = (l) => ls.set("tessere", l);
+const attiva = (t) => t && (t.stato === "Attiva" || t.stato === "Cancellazione richiesta");
+const tesAderente = () => tessere().find(t => t.tipo === "aderente" && attiva(t));
+async function pubblica(azione, dati) {
+  if (!API) throw new Error("Indirizzo dell'archivio mancante in config.js.");
+  let r;
+  try { r = await fetch(API, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify(Object.assign({ action: azione, telefono: telefonoId() }, dati)) }).then(x => x.json()); }
+  catch (e) { const x = new Error("Connessione non disponibile: riprova quando sei in rete."); x.rete = true; throw x; }
+  if (!r || !r.ok) throw new Error((r && r.error) || "L'archivio non ha accettato la richiesta.");
+  return r;
+}
+async function aggiornaTessere() {
+  const l = tessere(); let cambio = false;
+  for (const t of l) { try { const r = await pubblica("tessera_stato", { codice: t.codice }); if (r.tessera.stato !== t.stato || r.tessera.qr !== t.qr) { Object.assign(t, r.tessera); cambio = true; } } catch (e) { } }
+  if (cambio) salvaTessere(l);
+  return cambio;
+}
+const TT = { aderente: { k: "ADERENTE", c: "ade", tit: "Tessera aderente", sw: "#8B1E1E", sub: "Assemblee, sportello e consultazioni", grande: "TESSERA ADERENTE" },
+             volontario: { k: "VOLONTARIO", c: "vol", tit: "Tessera volontario", sw: "#0B4D2E", sub: "Attività dell'Albo dei Volontari", grande: "TESSERA VOLONTARIO" } };
+const tt = (t) => TT[t.tipo] || TT.aderente;
+/* tessera «mini» 343×215 (Figma: Tessera/Aderente – mini, Tessera/Volontario – mini) */
+function carta(t, extra) {
+  const T = tt(t), chiusa = !attiva(t);
+  const riga = t.tipo === "volontario" ? "Albo dei Volontari · nell'Albo dal " + dIt(t.dal) : (t.zona ? "Zona " + t.zona + " · " : "") + "aderente dal " + dIt(t.dal);
+  return `<div class="tc ${T.c}${chiusa ? " chiusa" : ""}${extra ? " " + extra : ""}"><i class="tc-l"></i><i class="tc-g"></i>
+    <img class="tc-logo" src="${LOGO_B}" alt=""><span class="tc-k1">COMITATO TERRITORIALE</span><span class="tc-k2">Lavagnola &amp; limitrofi · Savona</span>
+    <span class="tc-tipo">${T.k}</span><b class="tc-cod">${esc(t.codice)}</b><span class="tc-n">${esc(t.nome)}</span><span class="tc-s">${esc(riga)}</span>
+    ${chiusa ? `<span class="tc-st">${esc(t.stato)}</span>` : ""}</div>`;
+}
+/* tessera grande con QR (Figma: Tessera/Aderente – dettaglio con QR) */
+function cartaQr(t) {
+  const T = tt(t);
+  return `<div class="tq ${T.c}"><i class="tc-l"></i><i class="tc-g"></i><i class="tq-n nl"></i><i class="tq-n nr"></i>
+    <div class="tq-h"><img src="${LOGO_B}" alt=""><span><b>COMITATO TERRITORIALE</b><small>Lavagnola – Santuario – Montemoro<br>Cantagalletto – Marmorassi · Savona</small></span></div>
+    <h2>${T.grande}</h2>
+    <div class="tq-r"><div><small>NOME</small><b>${esc(t.nome)}</b></div><div class="dx"><small>ZONA</small><b>${esc(t.zona || "—")}</b></div></div>
+    <div class="tq-r"><div><small>CODICE</small><b>${esc(t.codice)}</b></div></div>
+    <div class="tq-r"><div><small>${t.tipo === "volontario" ? "NELL'ALBO DAL" : "ADERENTE DAL"}</small><b>${esc(dIt(t.dal))}</b></div><div class="dx"><small>STATO</small><b>${esc(t.stato)}</b></div></div>
+    <p>${t.tipo === "volontario" ? "Mostra il QR al referente dell'attività." : "Mostra il QR allo sportello, in assemblea e al ritiro delle schede."} Il codice non contiene dati personali.</p>
+    <div class="tq-qr">${t.qr ? QR.svg(t.qr, 4) : ""}</div></div>`;
+}
+
+/* ================= P1 · Le mie tessere / A2 vuoto ================= */
+function scrTessere() {
+  const l = tessere();
+  if (!l.length) {
+    pagina(`${testata("Le mie tessere", "Tessere", TES_BACK)}
+      <div class="pvu tr"><span class="rs">${ic("adesione")}</span><b>Non hai ancora una tessera</b><p>La tessera del Comitato vive in questa app e funziona anche senza rete.</p></div>
+      <a class="pbt pb" href="#tessera-aggiungi">Scrivi il codice</a>
+      ${sez("Dove trovo il codice di attivazione?")}
+      ${righe([{ i: "doc", bg: "#F6F7F9", col: "#101623", t: "Sulla ricevuta di adesione", s: "Consegnata allo sportello o arrivata via e-mail", chev: false, b: "x1" }, { i: "volontari", bg: "#F6F7F9", col: "#101623", t: "Volontari dell'Albo", s: "Codice di attivazione nella conferma di iscrizione all'Albo", chev: false, b: "x2" }])}`, "#tessere");
+    return;
+  }
+  const ord = l.map((t, i) => [t, i]).sort((a, b) => (a[0].tipo === "aderente") - (b[0].tipo === "aderente"));   // l'aderente davanti
+  pagina(`${testata("Le mie tessere", "Tessere", TES_BACK)}
+    <div class="tstack">${ord.map(([t, i]) => `<a href="#tessera/${i}" aria-label="${esc(tt(t).tit)}">${carta(t)}</a>`).join("")}</div>
+    ${righe(l.map((t, i) => ({ h: "#tessera/" + i, sw: tt(t).sw, t: tt(t).tit, s: attiva(t) ? (t.stato === "Attiva" ? tt(t).sub : "Cancellazione richiesta") : t.stato })))}
+    <a class="pbt po" href="#tessera-aggiungi">Aggiungi una tessera</a>
+    ${nota("Le tessere non scadono: valgono finché resti iscritta/o. Funzionano anche senza rete.")}`, "#tessere");
+  aggiornaTessere().then(c => { if (c && location.hash === "#tessere") scrTessere(); });
+}
+
+/* ================= P2 / P3 · Tessera ================= */
+function scrTessera(i) {
+  const l = tessere(), t = l[+i]; if (!t) { location.hash = "#tessere"; return; }
+  const T = tt(t), vol = t.tipo === "volontario", ok = attiva(t);
+  const stato = t.stato === "Attiva" ? pill("Attiva", "v") : t.stato === "Cancellazione richiesta" ? pill("Cancellazione richiesta", "a") : pill(t.stato, "r");
+  pagina(`${testata(T.tit, "Comitato Lavagnola & limitrofi", "#tessere")}
+    ${carta(t)}
+    ${ok ? `<div class="pzq"><p>${vol ? "Mostra questo codice al referente dell'attività" : "Mostra questo codice allo sportello, in assemblea e al ritiro delle schede"}</p>
+      <div class="pzq-c">${t.qr ? QR.svg(t.qr, 4) : ""}</div><b>${esc(t.codice)}</b><a class="pbt ps" href="#tessera-qr/${i}">Schermo intero</a></div>`
+      : `<div class="prev"><b>Tessera ${esc(String(t.stato).toLowerCase())}</b><p>${t.stato === "Revocata" ? "Il Direttivo ha revocato la tessera. Il QR non è più valido." : "La tessera non è più valida e il QR non funziona più."}</p><small>Se pensi sia un errore, scrivi al Comitato.</small></div>`}
+    ${sez("Dati della tessera")}
+    ${dati([["Intestataria/o", t.nome], ["Tipo", vol ? "Albo dei Volontari" : "Aderente al Comitato"], ["Zona", t.zona], [vol ? "Nell'Albo dal" : "Aderente dal", dIt(t.dal)], ["Stato", stato, true], ["Validità", ok ? (vol ? "Finché resti nell'Albo" : "Finché resti iscritta/o") : "Tessera non più valida"]])}
+    ${t.stato === "Cancellazione richiesta" ? nota("Hai chiesto la cancellazione: il Segretario la registra e ti scrive. Fino ad allora la tessera resta valida.", "am") : nota(vol ? "Non dà diritto di voto. I minorenni partecipano alle attività con un adulto di riferimento." : "Con questa tessera partecipi e voti in assemblea e nelle consultazioni degli aderenti.")}
+    ${sez("Azioni")}
+    ${t.stato === "Attiva" ? righe([vol ? { h: "#volontari", i: "cal", t: "Attività e comunicazioni", s: "Gli avvisi del Comitato per i volontari" } : null, vol ? { h: "#modulo/albo", i: "volontari", bg: "#F6F7F9", col: "#101623", t: "Cambia le mie disponibilità", s: "Ambiti, giorni e zona" } : null,
+        { h: "#lascia/" + i, i: "close", bg: "#FEF2F2", col: "#C0262D", rosso: true, t: vol ? "Cancella l'iscrizione all'Albo" : "Cancella la mia adesione", s: vol ? "In ogni momento, con effetto immediato" : "Recesso dal Comitato, in ogni momento" }].filter(Boolean))
+      : righe([{ b: "t-tog", i: "close", bg: "#F6F7F9", col: "#101623", t: "Togli la tessera da questo telefono", s: "Resta nell'archivio del Comitato" }])}`, "#tessere", true);
+  const tg = $("#t-tog"); if (tg) tg.onclick = () => { salvaTessere(l.filter((_, j) => j !== +i)); location.hash = "#tessere"; };
+  if (navigator.onLine) pubblica("tessera_stato", { codice: t.codice }).then(r => { if (r.tessera.stato !== t.stato) { Object.assign(t, r.tessera); salvaTessere(l); if (location.hash === "#tessera/" + i) scrTessera(i); } }).catch(() => { });
+}
+/* P4 / P5 · QR a schermo intero */
+function scrTesseraQr(i) {
+  const t = tessere()[+i]; if (!t || !attiva(t)) { location.hash = "#tessere"; return; }
+  app.innerHTML = `<main class="scr pqf"><div class="pc"><a class="pqf-x" href="#tessera/${i}">Chiudi</a>${cartaQr(t)}<p class="pqf-l">${ic("info")} Luminosità al massimo finché resti qui</p></div></main>`;
+  window.scrollTo(0, 0);
+  try { if (navigator.wakeLock) navigator.wakeLock.request("screen").catch(() => { }); } catch (e) { }
+}
+
+/* ================= A3–A7 · Attiva la tessera ================= */
+let ATT = null;   // { codice, tessera, errore }
+function scrTesseraAggiungi() {
+  pagina(`${testata("Attiva la tessera", "Passo 1 di 3 · codice", tessere().length ? "#tessere" : "#tessere")}
+    <label class="pcl">Codice di attivazione<input class="pcode" id="att" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="XXXX-XXXX-XXXX" maxlength="14" value="${esc(ATT && ATT.codice || "")}"></label>
+    <p class="perr" id="att-e" ${ATT && ATT.errore ? "" : "hidden"}>${esc(ATT && ATT.errore || "")}</p>
+    <p class="phint">Lo trovi sulla ricevuta: 12 lettere e numeri. Non è il codice della tessera (LAV-… o VOL-…), che invece si mostra a schermo.</p>
+    <button type="button" class="pbt pb" id="att-ok" disabled>Continua</button>
+    ${ATT && ATT.errore ? `<a class="pbt ps" href="#profilo/aiuto">Chiedi aiuto allo sportello</a>${nota("Dopo troppi tentativi sbagliati l'attivazione si blocca per qualche minuto.", "am")}` : ""}`, false);
+  const inp = $("#att"), b = $("#att-ok");
+  const fmt = () => { const v = inp.value.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 12); inp.value = v.replace(/(.{4})(?=.)/g, "$1-"); b.disabled = v.length !== 12; inp.classList.toggle("ko", !!(ATT && ATT.errore)); };
+  inp.oninput = () => { if (ATT) ATT.errore = ""; $("#att-e").hidden = true; inp.classList.remove("ko"); fmt(); };
+  fmt(); inp.focus();
+  b.onclick = () => { ATT = { codice: inp.value, tessera: null, errore: "" }; scrControllo(); };
+}
+async function scrControllo() {
+  const step = (s, t) => `<div class="pst ${s}"><i>${s === "ok" ? "✓" : s === "on" ? "…" : ""}</i><span>${esc(t)}</span></div>`;
+  const disegna = (a, b) => pagina(`${testata("Attiva la tessera", "Passo 2 di 3 · controllo", "#tessera-aggiungi")}
+    <div class="pchk"><span class="spin2"></span><h1>Sto controllando il codice…</h1><p>Ci vogliono pochi secondi.</p></div>
+    <div class="pstl">${step(a, "Codice di attivazione valido")}${step(b, "Confronto con i tuoi dati salvati")}${step("", "Salvataggio della tessera sul telefono")}</div>
+    ${nota("Il codice di attivazione viene controllato dall'archivio del Comitato: i dati del tuo profilo restano su questo telefono.")}`, false);
+  disegna("on", "");
+  try {
+    const r = await pubblica("tessera_attiva", { attivazione: ATT.codice.replace(/-/g, "") });
+    ATT.tessera = r.tessera; disegna("ok", "on");
+    setTimeout(scrConfermaDati, 900);
+  } catch (e) { ATT.errore = e.message; location.hash === "#tessera-aggiungi" ? scrTesseraAggiungi() : (location.hash = "#tessera-aggiungi"); }
+}
+function scrConfermaDati() {
+  const t = ATT && ATT.tessera; if (!t) { location.hash = "#tessera-aggiungi"; return; }
+  const p = profilo(), norm = (s) => String(s || "").toLowerCase().replace(/\s+/g, " ").trim();
+  const coincide = p.nome && norm(p.nome) === norm(t.nome);
+  pagina(`${testata("Attiva la tessera", "Passo 3 di 3 · conferma", "#tessera-aggiungi")}
+    <label class="pcl">Tessera trovata<span class="pcode si">${esc(t.codice)}</span></label>
+    ${sez("Controllo con i tuoi dati")}
+    ${righe([{ i: "user", t: "Nome e cognome", s: t.nome, chev: false, b: "c1", pill: coincide ? pill("coincide", "v") : pill(p.nome ? "diverso" : "da controllare", "a") },
+      { i: "loc", t: "Zona", s: t.zona || "—", chev: false, b: "c2", pill: pill("dalla tessera", "g") },
+      { i: "tessera", t: tt(t).tit, s: (t.tipo === "volontario" ? "Nell'Albo dal " : "Aderente dal ") + dIt(t.dal), chev: false, b: "c3" }])}
+    ${nota("La tessera è collegata solo a questo telefono. I tuoi dati restano qui: al Comitato non arrivano.", "vd")}
+    <button type="button" class="pbt pb" id="c-si">Salva la tessera</button>
+    <button type="button" class="pbt ps" id="c-no">Non sono io / annulla</button>`, false);
+  $("#c-si").onclick = () => { const l = tessere().filter(x => x.codice !== t.codice); l.push(t); salvaTessere(l); scrPronta(l.length - 1); };
+  $("#c-no").onclick = () => { const o = modale(`<h2>Non è la tua tessera?</h2><p class="sub">La tessera non viene salvata su questo telefono. Il codice di attivazione però è già stato usato: avvisa il Comitato, che ti darà un nuovo codice.</p><a class="pbt pb" href="mailto:${EMAIL}?subject=Tessera%20${encodeURIComponent(t.codice)}">Scrivi al Comitato</a><button type="button" class="pbt ps" id="nn">Chiudi</button>`);
+    o.querySelector("#nn").onclick = () => { chiudiModale(); ATT = null; location.hash = "#tessere"; }; };
+}
+function scrPronta(i) {
+  const t = tessere()[i]; ATT = null;
+  const vol = t && t.tipo === "volontario";
+  pagina(`${pFatto("La tua tessera è pronta", vol ? "Da adesso in Home trovi il riquadro dei volontari: attività, avvisi del Comitato e le tue risposte." : TES_BACK === "#home" ? "La trovi nella voce Tessere del menu." : "La trovi nel Profilo, in «Le mie tessere».")}${carta(t)}
+    ${vol ? `<a class="pbt pb" href="#volontari">Apri la pagina dei volontari</a><a class="pbt ps" href="#tessera/${i}">Vedi la tessera</a>` : `<a class="pbt pb" href="#tessera/${i}">Vedi la tessera</a>`}`, "#tessere");
+}
+
+/* ================= E2–E4 / F2–F3 · Cancellazione ================= */
+function scrLascia(i) {
+  const t = tessere()[+i]; if (!t || t.stato !== "Attiva") { location.hash = "#tessere"; return; }
+  const vol = t.tipo === "volontario";
+  const voci = vol ? [["x", "Non ricevi più gli inviti alle attività di volontariato"], ["x", "La tessera " + t.codice + " viene disattivata subito"], ["v", "La tessera aderente, se ce l'hai, resta attiva"], ["v", "Puoi chiedere l'attestato delle attività svolte"], ["v", "Puoi iscriverti di nuovo quando vuoi"]]
+    : [["x", "Non voti più in assemblea e nelle consultazioni degli aderenti"], ["x", "Esci dall'elenco degli aderenti: la tessera " + t.codice + " viene disattivata"], ["v", "La tessera volontario, se ce l'hai, resta attiva"], ["v", "Le segnalazioni e le proposte che hai inviato restano"], ["v", "Puoi aderire di nuovo quando vuoi"]];
+  const MOT = ["Cambio zona", "Poco tempo", "Non mi interessa più", "Altro"];
+  pagina(`${testata(vol ? "Lasciare l'Albo" : "Lasciare il Comitato", vol ? "Albo dei Volontari" : "Cancellazione dell'adesione", "#tessera/" + i)}
+    <div class="plh"><span>${ic(vol ? "volontari" : "adesione")}</span><h1>${vol ? "Vuoi cancellarti dall'Albo?" : "Vuoi cancellare la tua adesione?"}</h1><p>Puoi farlo in ogni momento. Ecco cosa cambia:</p></div>
+    <div class="pcs">${voci.map(([k, v]) => `<div><i class="${k}">${k === "x" ? "✕" : "✓"}</i><span>${esc(v)}</span></div>`).join("")}</div>
+    <div><p class="pcl" style="margin:0 0 8px">Vuoi dirci perché? (facoltativo)</p><div class="pch">${MOT.map(m => `<button type="button" aria-pressed="false">${m}</button>`).join("")}</div></div>
+    <label class="pck"><input type="checkbox" id="lt"><i>✓</i><span>Ho letto cosa succede e voglio ${vol ? "lasciare l'Albo" : "lasciare il Comitato"}</span></label>
+    <button type="button" class="pbt pd" id="l-ok" disabled>${vol ? "Cancella l'iscrizione all'Albo" : "Continua"}</button>
+    <a class="pbt ps" href="#tessera/${i}">${vol ? "Annulla" : "Annulla, resto aderente"}</a>`, false);
+  let mot = "";
+  $$(".pch button").forEach(b => b.onclick = () => { const on = b.getAttribute("aria-pressed") !== "true"; $$(".pch button").forEach(x => x.setAttribute("aria-pressed", "false")); b.setAttribute("aria-pressed", on ? "true" : "false"); mot = on ? b.textContent : ""; });
+  $("#lt").onchange = () => { $("#l-ok").disabled = !$("#lt").checked; };
+  const invia = async (btn) => {
+    btn.disabled = true; btn.textContent = "Invio in corso…";
+    try { const r = await pubblica("tessera_cancella", { codice: t.codice, motivo: mot }); const l = tessere(); Object.assign(l[+i], r.tessera); salvaTessere(l); ls.set("ultimaRicevuta", { i: +i, ric: r.ricevuta, t: pOra() }); chiudiModale(); location.hash = "#lasciato/" + i; }
+    catch (e) { chiudiModale(); toast(e.rete ? "Senza rete: la richiesta non è partita. Riprova quando sei connessa/o." : e.message); const b = $("#l-ok"); if (b) { b.disabled = false; b.textContent = vol ? "Cancella l'iscrizione all'Albo" : "Continua"; } }
+  };
+  $("#l-ok").onclick = () => {
+    if (vol) { invia($("#l-ok")); return; }
+    const o = modale(`<div class="pfg"><i class="pfg-m"></i><h2>Confermi la cancellazione?</h2>${ricevuta([["Adesione", "Comitato Lavagnola & limitrofi"], ["Tessera", t.codice], ["Aderente dal", dIt(t.dal)]])}
+      <p>La richiesta arriva al Segretario, che ti toglie dall'elenco degli aderenti e ne informa il Comune.</p>
+      <button type="button" class="pbt pd" id="e-si">Sì, cancella la mia adesione</button><button type="button" class="pbt ps" id="e-no">Annulla</button></div>`);
+    o.classList.add("pfoglio"); o.querySelector("#e-no").onclick = chiudiModale; o.querySelector("#e-si").onclick = (e) => invia(e.target);
+  };
+}
+function scrLasciato(i) {
+  const t = tessere()[+i], r = ls.get("ultimaRicevuta", {}) || {}; if (!t) { location.hash = "#tessere"; return; }
+  if (t.tipo === "volontario")
+    pagina(`${pFatto("Non sei più nell'Albo dei Volontari", "Grazie per l'aiuto che hai dato al quartiere.", true)}
+      ${ricevuta([["Cancellata il", r.t || pOra()], ["Ricevuta", r.ric || "—"], ["Tessera", t.codice + " · disattivata"]])}
+      <a class="pbt po" href="mailto:${EMAIL}?subject=Attestato%20attivit%C3%A0%20volontario%20${encodeURIComponent(t.codice)}">Chiedi l'attestato delle attività</a>
+      <a class="pbt pb" href="#tessere">Vai alle mie tessere</a>`, "#tessere");
+  else
+    pagina(`${pFatto("Richiesta di cancellazione inviata", "Ti arriverà una conferma via e-mail quando il Segretario l'avrà registrata.", true)}
+      ${ricevuta([["Numero", r.ric || "—"], ["Inviata il", r.t || pOra()], ["Tessera", t.codice], ["Stato", "In registrazione"]])}
+      ${nota("Hai cambiato idea? Puoi aderire di nuovo in ogni momento con la dichiarazione di adesione.")}
+      <a class="pbt pb" href="#tessere">Vai alle mie tessere</a>`, "#tessere");
+}
+
+
 function route() {
   chiudiModale();
   const h = PORT ? HASH : location.hash.replace(/^#/, "");
@@ -1192,7 +1535,13 @@ function route() {
   else if (a === "inviate") scrInviate();
   else if (a === "allerta") scrAllerta();
   else if (a === "avvisi") scrAvvisi();
-  else if (a === "profilo") scrProfilo();
+  else if (a === "profilo") scrProfilo(b);
+  else if (!PORT && a === "tessere") scrTessere();
+  else if (!PORT && a === "tessera-aggiungi") scrTesseraAggiungi();
+  else if (!PORT && a === "tessera") scrTessera(b);
+  else if (!PORT && a === "tessera-qr") scrTesseraQr(b);
+  else if (!PORT && a === "lascia") scrLascia(b);
+  else if (!PORT && a === "lasciato") scrLasciato(b);
   else if (a === "volontari" && !PORT) scrVolontari(b === "benvenuto");
   else scrHome();
 }
