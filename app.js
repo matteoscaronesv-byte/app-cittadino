@@ -13,7 +13,7 @@ const GSR = () => !!(window.google && google.script && google.script.run);
 const HS = "https:" + "/" + "/";
 const LOGO = window.APP_LOGO || "logo.png";
 const CFG = window.APP_CITTADINO || {};
-const VERSIONE = "1.7";
+const VERSIONE = "1.8";
 const LS = SPER ? "ctcitsp_" : "ctcit_";             // memorie separate: le due app possono stare sullo stesso indirizzo GitHub
 const EMAIL = "quartierelavagnolacomitato@gmail.com";
 const ZONE = ["Lavagnola", "Valle Lavanestro (Montemoro, Maschio)", "Valle Letimbro (San Bernardo in Valle, Santuario, Cimavalle)",
@@ -55,6 +55,7 @@ const P = {
   share: '<path d="M12 3v12"/><path d="m8 7 4-4 4 4"/><path d="M8 11H6a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7a2 2 0 0 0-2-2h-2"/>',
   install: '<rect width="14" height="20" x="5" y="2" rx="2"/><path d="M12 7v7"/><path d="m9 11 3 3 3-3"/><path d="M10 18h4"/>',
   refresh: '<path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/>',
+  tavoli: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/>',
   tessera: '<rect width="20" height="14" x="2" y="5" rx="2"/><path d="M2 10h20"/><path d="M6 15h4"/>',
   cal: '<rect width="18" height="18" x="3" y="4" rx="2"/><path d="M16 2v4"/><path d="M8 2v4"/><path d="M3 10h18"/>',
   doc: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M16 13H8"/><path d="M16 17H8"/>',
@@ -367,6 +368,7 @@ function scrHome() {
       ${PORT ? `<a class="mc c-red" href="#allerta"><span class="ic">${ic("meteo")}</span><span><b>Allerta meteo</b><small>Livelli ARPAL, Letimbro e pioggia</small></span></a>` : casellaTessera()}
     </div></section>
     ${tesVol() ? "" : volHomeHtml()}
+    ${PORT || tessere().some(attiva) ? "" : `<a class="att-home" id="att-home" href="#attivita"><span class="ic">${ic("tavoli")}</span><span style="flex:1"><b>Attività del Comitato</b><small>Volontari e Tavoli tematici: scopri come partecipare</small></span>${ic("next")}</a>`}
     ${sportelloHtml()}
     <p class="hint" style="text-align:center">App Cittadino${SPER ? " Sperimentale" : ""} ${VERSIONE} · <a href="#profilo">Informativa e contatti</a></p>
   </div>${nav("#home")}</main>`;
@@ -691,8 +693,8 @@ function scrProfilo(sub) {
         <div class="f"><label for="p_email">E-mail</label><input class="in" id="p_email" type="email" autocomplete="email" value="${esc(p.email || "")}"></div>
         <div class="f"><label for="p_tel">Telefono</label><input class="in" id="p_tel" type="tel" autocomplete="tel" value="${esc(p.telefono || "")}"></div></div></section>
     <section class="card" id="tes-sec"><div class="kick">Le mie tessere</div>
-      ${tessere().length ? tessere().map((t, i) => `<a class="rowl" href="#tessera/${i}"><span class="tes-sw" style="background:${tt(t).sw}"></span><span style="flex:1"><b>${esc(tt(t).tit)}</b><small>${esc(t.codice)} · ${esc(attiva(t) ? (t.tipo === "volontario" ? "Albo dei Volontari" : "Aderente al Comitato") : t.stato)}</small></span>${ic("next")}</a>`).join("")
-        : `<p style="margin:0;font-size:13.5px;line-height:1.5">Se sei aderente al Comitato o iscritto all'Albo dei Volontari, aggiungi qui la tessera con il codice di attivazione che ti ha dato il Comitato. ${""}La tessera volontario apre la pagina dei volontari: attività, avvisi e risposte al Comitato.</p>`}
+      ${tessere().length ? tessere().map((t, i) => `<a class="rowl" href="#tessera/${i}"><span class="tes-sw" style="background:${tt(t).sw}"></span><span style="flex:1"><b>${esc(tt(t).tit)}</b><small>${esc(t.codice)} · ${esc(attiva(t) ? (t.tipo === "volontario" ? "Albo dei Volontari" : t.tipo === "esterno" ? "Tavoli tematici" : "Aderente al Comitato") : t.stato)}</small></span>${ic("next")}</a>`).join("")
+        : `<p style="margin:0;font-size:13.5px;line-height:1.5">Se sei aderente, volontario dell'Albo o partecipante esterno, aggiungi qui la tessera con il codice di attivazione che ti ha dato il Comitato. Con la tessera in Home compare «Attività Comitato»: volontari e Tavoli tematici.</p>`}
       <a class="btn ${tessere().length ? "s" : "p"}" href="#tessera-aggiungi">${ic("plus")} Aggiungi una tessera</a></section>
     <section class="card"><div class="kick">Informativa sui dati personali</div><p style="margin:0;font-size:13.5px;line-height:1.5">${esc(INFO("gestire le segnalazioni, le proposte e le altre richieste inviate con questa app"))}</p>
       <button type="button" class="btn s" id="inf-full">Leggi l'informativa completa${STATO && STATO.informativa_versione ? " (versione " + esc(STATO.informativa_versione) + ")" : ""}</button>
@@ -831,14 +833,11 @@ function volQuando(t) {
   return g.replace(/^./, x => x.toUpperCase()) + (t.inizio ? ", dalle " + t.inizio + (t.fine ? " alle " + t.fine : "") : "");
 }
 /* 1.7 casella della tessera in Home (al posto di «Allerta meteo», che resta nella striscia in alto e nel menu):
-   senza tessera porta al Profilo per aggiungerla; con la tessera volontario diventa la casella dei volontari */
+   senza tessera porta al Profilo per aggiungerla; 1.8: con almeno una tessera diventa «Attività Comitato» (volontari e Tavoli tematici) */
 function casellaTessera() {
-  const v = tesVol();
-  if (v) { const { prossime } = volAttivita(volCache()), p = prossime[0], n = volNuovi();
-    return `<a class="mc c-vol" href="#volontari" id="mc-vol"><span class="ic">${ic("volontari")}${n ? `<i class="dot" aria-label="${n} novità"></i>` : ""}</span><span><b>Volontari</b><small>${p ? esc(p.titolo) : "Attività e avvisi del Comitato"}</small></span></a>`; }
-  const l = tessere().filter(attiva);
-  return l.length ? `<a class="mc c-tes" href="#tessere" id="mc-tes"><span class="ic">${ic("tessera")}</span><span><b>La mia tessera</b><small>${esc(l.map(t => tt(t).tit.replace("Tessera ", "")).join(" e "))} · mostra il QR</small></span></a>`
-    : `<a class="mc c-tes" href="#profilo/tessere" id="mc-tes"><span class="ic">${ic("tessera")}</span><span><b>Aggiungi la tessera</b><small>Aderenti e volontari: scrivi il codice</small></span></a>`;
+  const l = tessere().filter(attiva), n = tesVol() ? volNuovi() : 0;
+  return l.length ? `<a class="mc c-att" href="#attivita" id="mc-att"><span class="ic">${ic("tavoli")}${n ? `<i class="dot" aria-label="${n} novità"></i>` : ""}</span><span><b>Attività Comitato</b><small>Volontari e Tavoli tematici</small></span></a>`
+    : `<a class="mc c-tes" href="#profilo/tessere" id="mc-tes"><span class="ic">${ic("tessera")}</span><span><b>Aggiungi la tessera</b><small>Aderenti, volontari, esterni: scrivi il codice</small></span></a>`;
 }
 const tesVol = () => PORT ? null : tessere().find(t => t.tipo === "volontario" && t.stato === "Attiva");
 function volHomeHtml() {
@@ -856,7 +855,7 @@ function volCard(a) {
       ${righe.length ? `<dl class="vol-dl">${righe.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join("")}</dl>` : ""}
       ${a.testo ? `<p class="lungo">${esc(a.testo)}</p>` : ""}<button type="button" class="leggi" data-vol="${esc(a.id)}" data-nf="${(a.foto || []).length}" hidden>Leggi tutto</button>
       ${volMiaHtml(a)}
-      <div class="vol-az">${tesVol() ? `<button type="button" class="btn ${volMie()[a.id] ? "s" : "p"} vol-risp" data-risp="${esc(a.id)}">${ic("avvisi")} ${volMie()[a.id] ? "Cambia la risposta" : t.data ? "Rispondi: partecipi?" : "Rispondi al Comitato"}</button>`
+      <div class="vol-az">${tesVol() && t.data && !volMie()[a.id] ? `<div class="vq" role="group" aria-label="Partecipi?">${Object.keys(VDISP).map(k => `<button type="button" class="vol-risp vd-${VDISP[k][1]}" data-risp="${esc(a.id)}" data-pre="${k}">${esc(VDISP[k][0])}</button>`).join("")}</div>` : tesVol() ? `<button type="button" class="btn ${volMie()[a.id] ? "s" : "p"} vol-risp" data-risp="${esc(a.id)}">${ic("avvisi")} ${volMie()[a.id] ? "Cambia la risposta" : t.data ? "Rispondi: partecipi?" : "Rispondi al Comitato"}</button>`
           : `<a class="btn s" href="${esc(volMail(a))}">${ic("avvisi")} ${t.data ? "Ci sono / scrivi al Comitato" : "Rispondi al Comitato"}</a>`}
         ${t.data ? `<button type="button" class="btn s vol-ics" data-ics="${esc(a.id)}">${ic("plus")} Aggiungi al calendario</button>` : ""}${a.link ? `<a href="${esc(a.link)}" target="_blank" rel="noopener">Approfondisci →</a>` : ""}</div></div></article>`;
 }
@@ -871,9 +870,9 @@ async function volSincMie() {
   try { const r = await pubblica("vol_mie", { codice: t.codice }); const m = {}; (r.risposte || []).forEach(x => { m[x.avviso] = { disp: x.disp, testo: x.testo, agg: x.agg }; });
     const prima = JSON.stringify(volMie()); ls.set("risposteVol", m); return prima !== JSON.stringify(m); } catch (e) { return false; }
 }
-function volRispondi(id, dopo) {
+function volRispondi(id, dopo, pre) {
   const a = (volCache().avvisi || []).find(x => String(x.id) === String(id)), t = tesVol(); if (!a || !t) return;
-  const att = !!(a.att && a.att.data), r0 = volMie()[a.id] || {}; let disp = r0.disp || "";
+  const att = !!(a.att && a.att.data), r0 = volMie()[a.id] || {}; let disp = pre || r0.disp || "";
   const o = modale(`<h2>${att ? "Partecipi all'attività?" : "Rispondi al Comitato"}</h2><p class="sub" style="margin:0 0 6px">${esc(a.titolo)}${att ? " · " + esc(volQuando(a.att)) : ""}</p>
     ${att ? `<div class="vr-d" role="radiogroup" aria-label="Disponibilità">${Object.keys(VDISP).map(k => `<button type="button" class="vr-o vd-${VDISP[k][1]}" data-d="${k}" aria-pressed="${disp === k}">${esc(VDISP[k][0])}</button>`).join("")}</div>` : ""}
     <label class="vr-l" for="vr-t">${att ? "Messaggio per i referenti (facoltativo)" : "Il tuo messaggio"}</label>
@@ -925,41 +924,44 @@ function apriAvvisoVol(id) {
 function volLega(box) {
   box.querySelectorAll(".vol-c .leggi").forEach(b => { const p = b.previousElementSibling, nf = +b.dataset.nf || 0, oltre = !!(p && p.classList.contains("lungo") && p.scrollHeight > p.clientHeight + 2);
     b.hidden = !oltre && !nf; b.textContent = (oltre ? "Leggi tutto" : "Apri la comunicazione") + (nf ? ` · ${nf} foto` : ""); b.onclick = () => apriAvvisoVol(b.dataset.vol); });
-  box.querySelectorAll(".vol-risp").forEach(b => b.onclick = () => volRispondi(b.dataset.risp, () => { const c = volCache(); if (/^#volontari/.test(location.hash)) route(); }));
+  box.querySelectorAll(".vol-risp").forEach(b => b.onclick = () => volRispondi(b.dataset.risp, () => { if (/^#volontari/.test(location.hash)) route(); }, b.dataset.pre));
   box.querySelectorAll(".vol-ics").forEach(b => b.onclick = () => { const a = (volCache().avvisi || []).find(x => x.id === b.dataset.ics); if (a) { volIcs(a); toast("Apri il file scaricato per aggiungerla al calendario."); } });
 }
+let VTAB = "p";
 function scrVolontari(benvenuto) {
   if (!sonoVolontario() && !benvenuto) {
-    app.innerHTML = `<main class="scr">${topbar("Volontari dell'Albo", "#home")}<div class="cnt">
-      <div class="note">${ic("volontari")}<span>Questa pagina si apre a chi si iscrive all'Albo dei Volontari da questo telefono: qui arrivano le attività e le comunicazioni del Comitato per i volontari.</span></div>
-      <a class="btn p" href="#modulo/albo">Iscriviti all'Albo dei Volontari</a>
-      ${ls.get("volontario", null) ? `<button type="button" class="btn s" id="vol-mostra">Mostra di nuovo la pagina (sono già iscritto)</button>` : ""}</div>${nav("")}</main>`;
+    pagina(`${testata("Volontari dell'Albo", "Attività Comitato", "#attivita")}${parteVolontario()}
+      ${nota("Questa pagina si apre a chi si iscrive all'Albo dei Volontari da questo telefono o aggiunge la tessera volontario: qui arrivano le attività e le comunicazioni del Comitato.")}
+      ${ls.get("volontario", null) ? `<button type="button" class="pbt ps" id="vol-mostra">Mostra di nuovo la pagina (sono già iscritto)</button>` : ""}`, "#home", true);
     const m = $("#vol-mostra"); if (m) m.onclick = () => { const v = ls.get("volontario", {}); delete v.nascosto; ls.set("volontario", v); scrVolontari(); };
     return;
   }
-  const v = ls.get("volontario", {}) || {}, u = ls.get("ultimo", null);
-  app.innerHTML = `<main class="scr">${topbar("Volontari dell'Albo", "#home", `<button type="button" class="ib" id="vol-agg" aria-label="Aggiorna">${ic("refresh")}</button>`)}<div class="cnt">
-    ${tesVol() ? `<a class="vol-tes" href="#tessera/${tessere().indexOf(tesVol())}"><i></i><span><b>Tessera volontario ${esc(tesVol().codice)}</b><small>${esc(tesVol().nome)} · mostra il QR al referente</small></span>${ic("next")}</a>` : ""}
+  const v = ls.get("volontario", {}) || {}, u = ls.get("ultimo", null), tv = tesVol();
+  pagina(`<div class="vh"><div class="vh-t"><a class="pbk" href="#attivita" aria-label="Indietro">${ic("back")}</a><h1>Volontari dell'Albo</h1><button type="button" class="pbk" id="vol-agg" aria-label="Aggiorna">${ic("refresh")}</button></div>
+      ${tv ? `<a class="vh-c" href="#tessera/${tessere().indexOf(tv)}">${ic("tessera")}<span><b>${esc(tv.nome)}</b><small>Tessera ${esc(tv.codice)} · mostra il QR al referente</small></span>${ic("next")}</a>` : `<p>Attività e comunicazioni del Comitato per chi dà una mano nel quartiere.</p>`}
+      <div class="vh-n" id="vol-num"></div></div>
     ${benvenuto && u && u.tipo === "albo" ? `<section class="vol-ok"><div class="ring sm"><div>${ic("check")}</div></div><div><b>Iscrizione inviata!</b><p>Il Comitato la esamina e ti conferma l'iscrizione all'Albo${u.email ? " via e-mail (ricevuta inviata a <b>" + esc(u.email) + "</b>)" : ""}. Da adesso in questa pagina trovi le attività e le comunicazioni per i volontari.</p>
       <div class="code sm"><span class="hint">Numero di registrazione</span><b>${esc(u.id)}</b></div></div></section>` : ""}
-    <section class="sec"><div class="lbl">Prossime attività</div><div id="vol-p" class="avvl"><p class="hint">Caricamento…</p></div></section>
-    <section class="sec"><div class="lbl">Comunicazioni per i volontari</div><div id="vol-c" class="avvl"></div></section>
-    ${tesVol() ? `<div class="note">${ic("info")}<span>Le attività le pubblica il Direttivo. Con la tessera volontario ${esc(tesVol().codice)} rispondi da qui: «Partecipo», «Forse» o «Non posso» e un messaggio per i referenti. I minorenni partecipano con un adulto di riferimento.</span></div>`
-      : `<div class="note">${ic("info")}<span>Le attività le pubblica il Direttivo. «Ci sono» prepara un'e-mail al Comitato con il tuo nome${v.id ? " e il numero d'iscrizione " + esc(v.id) : ""}: la invii tu. Con la <b>tessera volontario</b> rispondi direttamente dall'app.</span></div><a class="btn s" href="#tessera-aggiungi">${ic("plus")} Aggiungi la tessera volontario</a>`}
-    <p class="hint" id="vol-n">Gli avvisi si aggiornano quando apri questa pagina (serve la connessione); senza rete vedi gli ultimi scaricati.</p>
-    <div class="foot" style="flex-direction:column;padding:0"><a class="btn s" href="#avvisi">Avvisi per tutti i cittadini</a>
-      ${tesVol() ? "" : `<button type="button" class="link" id="vol-nasc">Non sono più volontario: togli questa pagina</button>`}</div>
-  </div>${nav("")}</main>`;
+    <div class="vtab" role="tablist"><button type="button" role="tab" data-vt="p" id="vt-p">Attività</button><button type="button" role="tab" data-vt="c" id="vt-c">Comunicazioni</button></div>
+    <div id="vol-p" class="avvl" role="tabpanel" aria-labelledby="vt-p"><p class="hint">Caricamento…</p></div><div id="vol-c" class="avvl" role="tabpanel" aria-labelledby="vt-c" hidden></div>
+    <a class="pbt po" href="#modulo/proposte">Proponi un'attività nel quartiere</a>
+    ${tv ? nota("Le attività le pubblica il Direttivo. Rispondi da qui: «Partecipo», «Forse» o «Non posso» e un messaggio per i referenti. I minorenni partecipano con un adulto di riferimento.")
+      : `${nota("Le attività le pubblica il Direttivo. «Ci sono» prepara un'e-mail al Comitato con il tuo nome" + (v.id ? " e il numero d'iscrizione " + esc(v.id) : "") + ": la invii tu. Con la tessera volontario rispondi direttamente dall'app.")}<a class="pbt ps" href="#tessera-aggiungi">Aggiungi la tessera volontario</a>`}
+    <p class="phint" id="vol-n">Gli avvisi si aggiornano quando apri questa pagina (serve la connessione); senza rete vedi gli ultimi scaricati.</p>
+    <div class="vfoot"><a href="#avvisi">Avvisi per tutti i cittadini</a>${tv ? "" : `<button type="button" class="link" id="vol-nasc">Non sono più volontario: togli questa pagina</button>`}</div>`, "#home", true);
+  const tab = (k) => { $$(".vtab button").forEach(b => b.setAttribute("aria-selected", b.dataset.vt === k ? "true" : "false")); $("#vol-p").hidden = k !== "p"; $("#vol-c").hidden = k !== "c"; VTAB = k; volLega(app); };
   const disegna = (c, rete) => {
-    const { prossime, comunic } = volAttivita(c);
-    $("#vol-p").innerHTML = prossime.length ? prossime.map(volCard).join("") : `<p class="hint">${rete === false ? "Nessuna attività scaricata: controlla la connessione." : "Per ora nessuna attività in programma. Quando il Comitato ne organizza una la trovi qui."}</p>`;
-    $("#vol-c").innerHTML = comunic.length ? comunic.map(volCard).join("") : `<p class="hint">Nessuna comunicazione per i volontari.</p>`;
-    volLega(app);
+    const { prossime, comunic } = volAttivita(c), mie = volMie(), si = prossime.filter(a => (mie[a.id] || {}).disp === "si").length;
+    $("#vol-p").innerHTML = prossime.length ? prossime.map(volCard).join("") : `<div class="vv">${ic("cal")}<b>Nessuna attività in programma</b><p>${rete === false ? "Controlla la connessione." : "Quando il Comitato ne organizza una la trovi qui."}</p></div>`;
+    $("#vol-c").innerHTML = comunic.length ? comunic.map(volCard).join("") : `<div class="vv">${ic("avvisi")}<b>Nessuna comunicazione</b><p>Qui arrivano i messaggi del Comitato ai volontari.</p></div>`;
+    $("#vol-num").innerHTML = `<span><b>${prossime.length}</b>${prossime.length === 1 ? "attività in programma" : "attività in programma"}</span>${tv ? `<span><b>${si}</b>a cui partecipi</span>` : `<span><b>${comunic.length}</b>${comunic.length === 1 ? "comunicazione" : "comunicazioni"}</span>`}`;
+    $("#vt-p").innerHTML = `Attività <em>${prossime.length}</em>`; $("#vt-c").innerHTML = `Comunicazioni <em>${comunic.length}</em>`;
     if (c.t) $("#vol-n").textContent = "Aggiornati il " + new Date(c.t).toLocaleString("it-IT", { day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit" }) + ".";
-    ls.set("avvisiVolVisti", (c.avvisi || []).map(a => a.id));
+    ls.set("avvisiVolVisti", (c.avvisi || []).map(a => a.id)); tab(VTAB);
   };
+  if (benvenuto) VTAB = "p"; $$(".vtab button").forEach(b => b.onclick = () => tab(b.dataset.vt));
   disegna(volCache());
-  volScarica(true).then(c => disegna(c, c.t ? true : false));
+  volScarica(true).then(c => { if ($("#vol-p")) disegna(c, c.t ? true : false); });
   volSincMie().then(c => { if (c && /^#volontari/.test(location.hash)) disegna(volCache()); });
   $("#vol-agg").onclick = async () => { toast("Aggiornamento…"); disegna(await volScarica(true)); };
   if ($("#vol-nasc")) $("#vol-nasc").onclick = () => { const o = modale(`<h2>Togliere la pagina dei volontari?</h2><p>La pagina sparisce da questo telefono. Per uscire davvero dall'Albo scrivi al Comitato: l'iscrizione resta finché non la cancelli.</p>
@@ -1348,12 +1350,13 @@ async function aggiornaTessere() {
   return cambio;
 }
 const TT = { aderente: { k: "ADERENTE", c: "ade", tit: "Tessera aderente", sw: "#8B1E1E", sub: "Assemblee, sportello e consultazioni", grande: "TESSERA ADERENTE" },
-             volontario: { k: "VOLONTARIO", c: "vol", tit: "Tessera volontario", sw: "#0B4D2E", sub: "Attività dell'Albo dei Volontari", grande: "TESSERA VOLONTARIO" } };
+             volontario: { k: "VOLONTARIO", c: "vol", tit: "Tessera volontario", sw: "#0B4D2E", sub: "Attività dell'Albo dei Volontari", grande: "TESSERA VOLONTARIO" },
+             esterno: { k: "ESTERNO", c: "est", tit: "Tessera partecipante esterno", sw: "#4B2E6B", sub: "Solo per i Tavoli tematici", grande: "PARTECIPANTE ESTERNO" } };
 const tt = (t) => TT[t.tipo] || TT.aderente;
 /* tessera «mini» 343×215 (Figma: Tessera/Aderente – mini, Tessera/Volontario – mini) */
 function carta(t, extra) {
   const T = tt(t), chiusa = !attiva(t);
-  const riga = t.tipo === "volontario" ? "Albo dei Volontari · nell'Albo dal " + dIt(t.dal) : (t.zona ? "Zona " + t.zona + " · " : "") + "aderente dal " + dIt(t.dal);
+  const riga = t.tipo === "volontario" ? "Albo dei Volontari · nell'Albo dal " + dIt(t.dal) : t.tipo === "esterno" ? (t.ruolo ? t.ruolo + " · " : "") + "Tavoli tematici dal " + dIt(t.dal) : (t.zona ? "Zona " + t.zona + " · " : "") + "aderente dal " + dIt(t.dal);
   return `<div class="tc ${T.c}${chiusa ? " chiusa" : ""}${extra ? " " + extra : ""}"><i class="tc-l"></i><i class="tc-g"></i>
     <img class="tc-logo" src="${LOGO_B}" alt=""><span class="tc-k1">COMITATO TERRITORIALE</span><span class="tc-k2">Lavagnola &amp; limitrofi · Savona</span>
     <span class="tc-tipo">${T.k}</span><b class="tc-cod">${esc(t.codice)}</b><span class="tc-n">${esc(t.nome)}</span><span class="tc-s">${esc(riga)}</span>
@@ -1365,10 +1368,10 @@ function cartaQr(t) {
   return `<div class="tq ${T.c}"><i class="tc-l"></i><i class="tc-g"></i><i class="tq-n nl"></i><i class="tq-n nr"></i>
     <div class="tq-h"><img src="${LOGO_B}" alt=""><span><b>COMITATO TERRITORIALE</b><small>Lavagnola – Santuario – Montemoro<br>Cantagalletto – Marmorassi · Savona</small></span></div>
     <h2>${T.grande}</h2>
-    <div class="tq-r"><div><small>NOME</small><b>${esc(t.nome)}</b></div><div class="dx"><small>ZONA</small><b>${esc(t.zona || "—")}</b></div></div>
+    <div class="tq-r"><div><small>NOME</small><b>${esc(t.nome)}</b></div><div class="dx"><small>${t.tipo === "esterno" ? "ENTE" : "ZONA"}</small><b>${esc((t.tipo === "esterno" ? t.ruolo : t.zona) || "—")}</b></div></div>
     <div class="tq-r"><div><small>CODICE</small><b>${esc(t.codice)}</b></div></div>
-    <div class="tq-r"><div><small>${t.tipo === "volontario" ? "NELL'ALBO DAL" : "ADERENTE DAL"}</small><b>${esc(dIt(t.dal))}</b></div><div class="dx"><small>STATO</small><b>${esc(t.stato)}</b></div></div>
-    <p>${t.tipo === "volontario" ? "Mostra il QR al referente dell'attività." : "Mostra il QR allo sportello, in assemblea e al ritiro delle schede."} Il codice non contiene dati personali.</p>
+    <div class="tq-r"><div><small>${t.tipo === "volontario" ? "NELL'ALBO DAL" : t.tipo === "esterno" ? "AI TAVOLI DAL" : "ADERENTE DAL"}</small><b>${esc(dIt(t.dal))}</b></div><div class="dx"><small>STATO</small><b>${esc(t.stato)}</b></div></div>
+    <p>${t.tipo === "volontario" ? "Mostra il QR al referente dell'attività." : t.tipo === "esterno" ? "Mostra il QR al Referente del Tavolo." : "Mostra il QR allo sportello, in assemblea e al ritiro delle schede."} Il codice non contiene dati personali.</p>
     <div class="tq-qr">${t.qr ? QR.svg(t.qr, 4) : ""}</div></div>`;
 }
 
@@ -1395,19 +1398,19 @@ function scrTessere() {
 /* ================= P2 / P3 · Tessera ================= */
 function scrTessera(i) {
   const l = tessere(), t = l[+i]; if (!t) { location.hash = "#tessere"; return; }
-  const T = tt(t), vol = t.tipo === "volontario", ok = attiva(t);
+  const T = tt(t), vol = t.tipo === "volontario", est = t.tipo === "esterno", ok = attiva(t);
   const stato = t.stato === "Attiva" ? pill("Attiva", "v") : t.stato === "Cancellazione richiesta" ? pill("Cancellazione richiesta", "a") : pill(t.stato, "r");
   pagina(`${testata(T.tit, "Comitato Lavagnola & limitrofi", "#tessere")}
     ${carta(t)}
-    ${ok ? `<div class="pzq"><p>${vol ? "Mostra questo codice al referente dell'attività" : "Mostra questo codice allo sportello, in assemblea e al ritiro delle schede"}</p>
+    ${ok ? `<div class="pzq"><p>${est ? "Mostra questo codice al Referente del Tavolo" : vol ? "Mostra questo codice al referente dell'attività" : "Mostra questo codice allo sportello, in assemblea e al ritiro delle schede"}</p>
       <div class="pzq-c">${t.qr ? QR.svg(t.qr, 4) : ""}</div><b>${esc(t.codice)}</b><a class="pbt ps" href="#tessera-qr/${i}">Schermo intero</a></div>`
       : `<div class="prev"><b>Tessera ${esc(String(t.stato).toLowerCase())}</b><p>${t.stato === "Revocata" ? "Il Direttivo ha revocato la tessera. Il QR non è più valido." : "La tessera non è più valida e il QR non funziona più."}</p><small>Se pensi sia un errore, scrivi al Comitato.</small></div>`}
     ${sez("Dati della tessera")}
-    ${dati([["Intestataria/o", t.nome], ["Tipo", vol ? "Albo dei Volontari" : "Aderente al Comitato"], ["Zona", t.zona], [vol ? "Nell'Albo dal" : "Aderente dal", dIt(t.dal)], ["Stato", stato, true], ["Validità", ok ? (vol ? "Finché resti nell'Albo" : "Finché resti iscritta/o") : "Tessera non più valida"]])}
-    ${t.stato === "Cancellazione richiesta" ? nota("Hai chiesto la cancellazione: il Segretario la registra e ti scrive. Fino ad allora la tessera resta valida.", "am") : nota(vol ? "Non dà diritto di voto. I minorenni partecipano alle attività con un adulto di riferimento." : "Con questa tessera partecipi e voti in assemblea e nelle consultazioni degli aderenti.")}
+    ${dati([["Intestataria/o", t.nome], ["Tipo", est ? "Partecipante esterno ai Tavoli tematici" : vol ? "Albo dei Volontari" : "Aderente al Comitato"], ["Zona", t.zona], ["Ente o competenza", est ? t.ruolo : ""], [est ? "Ai Tavoli dal" : vol ? "Nell'Albo dal" : "Aderente dal", dIt(t.dal)], ["Stato", stato, true], ["Validità", ok ? (est ? "Finché partecipi ai Tavoli" : vol ? "Finché resti nell'Albo" : "Finché resti iscritta/o") : "Tessera non più valida"]])}
+    ${t.stato === "Cancellazione richiesta" ? nota("Hai chiesto la cancellazione: il Segretario la registra e ti scrive. Fino ad allora la tessera resta valida.", "am") : nota(est ? "Vale solo per i Tavoli tematici, con funzione consultiva: non dà diritto di voto." : vol ? "Non dà diritto di voto. I minorenni partecipano alle attività con un adulto di riferimento." : "Con questa tessera partecipi e voti in assemblea e nelle consultazioni degli aderenti.")}
     ${sez("Azioni")}
-    ${t.stato === "Attiva" ? righe([vol ? { h: "#volontari", i: "cal", t: "Attività e comunicazioni", s: "Gli avvisi del Comitato per i volontari" } : null, vol ? { h: "#modulo/albo", i: "volontari", bg: "#F6F7F9", col: "#101623", t: "Cambia le mie disponibilità", s: "Ambiti, giorni e zona" } : null,
-        { h: "#lascia/" + i, i: "close", bg: "#FEF2F2", col: "#C0262D", rosso: true, t: vol ? "Cancella l'iscrizione all'Albo" : "Cancella la mia adesione", s: vol ? "In ogni momento, con effetto immediato" : "Recesso dal Comitato, in ogni momento" }].filter(Boolean))
+    ${t.stato === "Attiva" ? righe([{ h: "#attivita", i: "tavoli", t: "Attività Comitato", s: est ? "I tuoi Tavoli tematici e le riunioni" : "Volontari e Tavoli tematici" }, vol ? { h: "#volontari", i: "cal", t: "Attività e comunicazioni", s: "Gli avvisi del Comitato per i volontari" } : null, vol ? { h: "#modulo/albo", i: "volontari", bg: "#F6F7F9", col: "#101623", t: "Cambia le mie disponibilità", s: "Ambiti, giorni e zona" } : null,
+        { h: "#lascia/" + i, i: "close", bg: "#FEF2F2", col: "#C0262D", rosso: true, t: est ? "Esci dai Tavoli tematici" : vol ? "Cancella l'iscrizione all'Albo" : "Cancella la mia adesione", s: vol || est ? "In ogni momento, con effetto immediato" : "Recesso dal Comitato, in ogni momento" }].filter(Boolean))
       : righe([{ b: "t-tog", i: "close", bg: "#F6F7F9", col: "#101623", t: "Togli la tessera da questo telefono", s: "Resta nell'archivio del Comitato" }])}`, "#tessere", true);
   const tg = $("#t-tog"); if (tg) tg.onclick = () => { salvaTessere(l.filter((_, j) => j !== +i)); location.hash = "#tessere"; };
   if (navigator.onLine) pubblica("tessera_stato", { codice: t.codice }).then(r => { if (r.tessera.stato !== t.stato) { Object.assign(t, r.tessera); salvaTessere(l); if (location.hash === "#tessera/" + i) scrTessera(i); } }).catch(() => { });
@@ -1426,7 +1429,7 @@ function scrTesseraAggiungi() {
   pagina(`${testata("Attiva la tessera", "Passo 1 di 3 · codice", tessere().length ? "#tessere" : "#tessere")}
     <label class="pcl">Codice di attivazione<input class="pcode" id="att" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="XXXX-XXXX-XXXX" maxlength="14" value="${esc(ATT && ATT.codice || "")}"></label>
     <p class="perr" id="att-e" ${ATT && ATT.errore ? "" : "hidden"}>${esc(ATT && ATT.errore || "")}</p>
-    <p class="phint">Lo trovi sulla ricevuta: 12 lettere e numeri. Non è il codice della tessera (LAV-… o VOL-…), che invece si mostra a schermo.</p>
+    <p class="phint">Lo trovi sulla ricevuta: 12 lettere e numeri. Non è il codice della tessera (LAV-…, VOL-… o EST-…), che invece si mostra a schermo.</p>
     <button type="button" class="pbt pb" id="att-ok" disabled>Continua</button>
     ${ATT && ATT.errore ? `<a class="pbt ps" href="#profilo/aiuto">Chiedi aiuto allo sportello</a>${nota("Dopo troppi tentativi sbagliati l'attivazione si blocca per qualche minuto.", "am")}` : ""}`, false);
   const inp = $("#att"), b = $("#att-ok");
@@ -1456,8 +1459,8 @@ function scrConfermaDati() {
     <label class="pcl">Tessera trovata<span class="pcode si">${esc(t.codice)}</span></label>
     ${sez("Controllo con i tuoi dati")}
     ${righe([{ i: "user", t: "Nome e cognome", s: t.nome, chev: false, b: "c1", pill: coincide ? pill("coincide", "v") : pill(p.nome ? "diverso" : "da controllare", "a") },
-      { i: "loc", t: "Zona", s: t.zona || "—", chev: false, b: "c2", pill: pill("dalla tessera", "g") },
-      { i: "tessera", t: tt(t).tit, s: (t.tipo === "volontario" ? "Nell'Albo dal " : "Aderente dal ") + dIt(t.dal), chev: false, b: "c3" }])}
+      { i: "loc", t: t.tipo === "esterno" ? "Ente o competenza" : "Zona", s: (t.tipo === "esterno" ? t.ruolo : t.zona) || "—", chev: false, b: "c2", pill: pill("dalla tessera", "g") },
+      { i: "tessera", t: tt(t).tit, s: (t.tipo === "volontario" ? "Nell'Albo dal " : t.tipo === "esterno" ? "Tavoli tematici dal " : "Aderente dal ") + dIt(t.dal), chev: false, b: "c3" }])}
     ${nota("La tessera è collegata solo a questo telefono. I tuoi dati restano qui: al Comitato non arrivano.", "vd")}
     <button type="button" class="pbt pb" id="c-si">Salva la tessera</button>
     <button type="button" class="pbt ps" id="c-no">Non sono io / annulla</button>`, false);
@@ -1468,23 +1471,23 @@ function scrConfermaDati() {
 function scrPronta(i) {
   const t = tessere()[i]; ATT = null;
   const vol = t && t.tipo === "volontario";
-  pagina(`${pFatto("La tua tessera è pronta", vol ? "Da adesso in Home trovi il riquadro dei volontari: attività, avvisi del Comitato e le tue risposte." : TES_BACK === "#home" ? "La trovi nella voce Tessere del menu." : "La trovi nel Profilo, in «Le mie tessere».")}${carta(t)}
-    ${vol ? `<a class="pbt pb" href="#volontari">Apri la pagina dei volontari</a><a class="pbt ps" href="#tessera/${i}">Vedi la tessera</a>` : `<a class="pbt pb" href="#tessera/${i}">Vedi la tessera</a>`}`, "#tessere");
+  pagina(`${pFatto("La tua tessera è pronta", TES_BACK === "#profilo" ? "Da adesso in Home trovi «Attività Comitato»: " + (vol ? "le attività dei volontari e i Tavoli tematici." : "i Tavoli tematici, con referenti e riunioni.") : TES_BACK === "#home" ? "La trovi nella voce Tessere del menu." : "La trovi nel Profilo, in «Le mie tessere».")}${carta(t)}
+    ${vol ? `<a class="pbt pb" href="#volontari">Apri la pagina dei volontari</a><a class="pbt ps" href="#tessera/${i}">Vedi la tessera</a>` : `<a class="pbt pb" href="#attivita">Apri Attività Comitato</a><a class="pbt ps" href="#tessera/${i}">Vedi la tessera</a>`}`, "#tessere");
 }
 
 /* ================= E2–E4 / F2–F3 · Cancellazione ================= */
 function scrLascia(i) {
   const t = tessere()[+i]; if (!t || t.stato !== "Attiva") { location.hash = "#tessere"; return; }
-  const vol = t.tipo === "volontario";
-  const voci = vol ? [["x", "Non ricevi più gli inviti alle attività di volontariato"], ["x", "La tessera " + t.codice + " viene disattivata subito"], ["v", "La tessera aderente, se ce l'hai, resta attiva"], ["v", "Puoi chiedere l'attestato delle attività svolte"], ["v", "Puoi iscriverti di nuovo quando vuoi"]]
+  const est = t.tipo === "esterno", vol = t.tipo === "volontario" || est;                       // l'uscita di volontari ed esterni è immediata
+  const voci = est ? [["x", "Non partecipi più alle riunioni dei Tavoli tematici"], ["x", "La tessera " + t.codice + " viene disattivata subito"], ["v", "Le altre tessere, se ne hai, restano attive"], ["v", "Puoi chiedere di partecipare di nuovo quando vuoi"]] : vol ? [["x", "Non ricevi più gli inviti alle attività di volontariato"], ["x", "La tessera " + t.codice + " viene disattivata subito"], ["v", "La tessera aderente, se ce l'hai, resta attiva"], ["v", "Puoi chiedere l'attestato delle attività svolte"], ["v", "Puoi iscriverti di nuovo quando vuoi"]]
     : [["x", "Non voti più in assemblea e nelle consultazioni degli aderenti"], ["x", "Esci dall'elenco degli aderenti: la tessera " + t.codice + " viene disattivata"], ["v", "La tessera volontario, se ce l'hai, resta attiva"], ["v", "Le segnalazioni e le proposte che hai inviato restano"], ["v", "Puoi aderire di nuovo quando vuoi"]];
   const MOT = ["Cambio zona", "Poco tempo", "Non mi interessa più", "Altro"];
-  pagina(`${testata(vol ? "Lasciare l'Albo" : "Lasciare il Comitato", vol ? "Albo dei Volontari" : "Cancellazione dell'adesione", "#tessera/" + i)}
-    <div class="plh"><span>${ic(vol ? "volontari" : "adesione")}</span><h1>${vol ? "Vuoi cancellarti dall'Albo?" : "Vuoi cancellare la tua adesione?"}</h1><p>Puoi farlo in ogni momento. Ecco cosa cambia:</p></div>
+  pagina(`${testata(est ? "Lasciare i Tavoli" : vol ? "Lasciare l'Albo" : "Lasciare il Comitato", est ? "Partecipante esterno" : vol ? "Albo dei Volontari" : "Cancellazione dell'adesione", "#tessera/" + i)}
+    <div class="plh"><span>${ic(vol ? "volontari" : "adesione")}</span><h1>${est ? "Vuoi uscire dai Tavoli tematici?" : vol ? "Vuoi cancellarti dall'Albo?" : "Vuoi cancellare la tua adesione?"}</h1><p>Puoi farlo in ogni momento. Ecco cosa cambia:</p></div>
     <div class="pcs">${voci.map(([k, v]) => `<div><i class="${k}">${k === "x" ? "✕" : "✓"}</i><span>${esc(v)}</span></div>`).join("")}</div>
     <div><p class="pcl" style="margin:0 0 8px">Vuoi dirci perché? (facoltativo)</p><div class="pch">${MOT.map(m => `<button type="button" aria-pressed="false">${m}</button>`).join("")}</div></div>
-    <label class="pck"><input type="checkbox" id="lt"><i>✓</i><span>Ho letto cosa succede e voglio ${vol ? "lasciare l'Albo" : "lasciare il Comitato"}</span></label>
-    <button type="button" class="pbt pd" id="l-ok" disabled>${vol ? "Cancella l'iscrizione all'Albo" : "Continua"}</button>
+    <label class="pck"><input type="checkbox" id="lt"><i>✓</i><span>Ho letto cosa succede e voglio ${est ? "lasciare i Tavoli" : vol ? "lasciare l'Albo" : "lasciare il Comitato"}</span></label>
+    <button type="button" class="pbt pd" id="l-ok" disabled>${est ? "Esci dai Tavoli tematici" : vol ? "Cancella l'iscrizione all'Albo" : "Continua"}</button>
     <a class="pbt ps" href="#tessera/${i}">${vol ? "Annulla" : "Annulla, resto aderente"}</a>`, false);
   let mot = "";
   $$(".pch button").forEach(b => b.onclick = () => { const on = b.getAttribute("aria-pressed") !== "true"; $$(".pch button").forEach(x => x.setAttribute("aria-pressed", "false")); b.setAttribute("aria-pressed", on ? "true" : "false"); mot = on ? b.textContent : ""; });
@@ -1492,7 +1495,7 @@ function scrLascia(i) {
   const invia = async (btn) => {
     btn.disabled = true; btn.textContent = "Invio in corso…";
     try { const r = await pubblica("tessera_cancella", { codice: t.codice, motivo: mot }); const l = tessere(); Object.assign(l[+i], r.tessera); salvaTessere(l); ls.set("ultimaRicevuta", { i: +i, ric: r.ricevuta, t: pOra() }); chiudiModale(); location.hash = "#lasciato/" + i; }
-    catch (e) { chiudiModale(); toast(e.rete ? "Senza rete: la richiesta non è partita. Riprova quando sei connessa/o." : e.message); const b = $("#l-ok"); if (b) { b.disabled = false; b.textContent = vol ? "Cancella l'iscrizione all'Albo" : "Continua"; } }
+    catch (e) { chiudiModale(); toast(e.rete ? "Senza rete: la richiesta non è partita. Riprova quando sei connessa/o." : e.message); const b = $("#l-ok"); if (b) { b.disabled = false; b.textContent = est ? "Esci dai Tavoli tematici" : vol ? "Cancella l'iscrizione all'Albo" : "Continua"; } }
   };
   $("#l-ok").onclick = () => {
     if (vol) { invia($("#l-ok")); return; }
@@ -1504,7 +1507,9 @@ function scrLascia(i) {
 }
 function scrLasciato(i) {
   const t = tessere()[+i], r = ls.get("ultimaRicevuta", {}) || {}; if (!t) { location.hash = "#tessere"; return; }
-  if (t.tipo === "volontario")
+  if (t.tipo === "esterno")
+    pagina(`${pFatto("Non partecipi più ai Tavoli tematici", "Grazie per il contributo che hai dato.", true)}${ricevuta([["Chiusa il", r.t || pOra()], ["Ricevuta", r.ric || "—"], ["Tessera", t.codice + " · disattivata"]])}<a class="pbt pb" href="#tessere">Vai alle mie tessere</a>`, "#tessere");
+  else if (t.tipo === "volontario")
     pagina(`${pFatto("Non sei più nell'Albo dei Volontari", "Grazie per l'aiuto che hai dato al quartiere.", true)}
       ${ricevuta([["Cancellata il", r.t || pOra()], ["Ricevuta", r.ric || "—"], ["Tessera", t.codice + " · disattivata"]])}
       <a class="pbt po" href="mailto:${EMAIL}?subject=Attestato%20attivit%C3%A0%20volontario%20${encodeURIComponent(t.codice)}">Chiedi l'attestato delle attività</a>
@@ -1516,6 +1521,125 @@ function scrLasciato(i) {
       <a class="pbt pb" href="#tessere">Vai alle mie tessere</a>`, "#tessere");
 }
 
+
+/* ================= 1.8 ATTIVITÀ COMITATO: volontari e Tavoli tematici =================
+   Due parti: «Volontario» (Albo) e «Tavoli tematici» (aderenti, volontari e partecipanti esterni con la tessera).
+   Senza tessera i Tavoli si vedono con logo e riepilogo, SENZA nomi (…/exec?tavoli=1). Con la tessera attiva l'archivio manda anche
+   referente e vice, le riunioni in programma e lo stato della richiesta di partecipare (azione «tavoli_mie»). */
+const tesOk = () => tessere().filter(t => t.stato === "Attiva");
+const tavC = () => ls.get("tavoliTes", null) || { tavoli: [], t: 0, con: "" };
+const tesTav = () => { const l = tesOk(); return l.find(t => t.tipo === "esterno") && !l.find(t => t.tipo !== "esterno") ? l.find(t => t.tipo === "esterno") : l.find(t => t.tipo === "aderente") || l[0] || null; };
+async function tavoliScarica() {
+  const L = tesOk(), c = tavC();
+  if (!API || navigator.onLine === false) return Object.assign({}, c, { rete: false });
+  try {
+    if (L.length) {                                            // più tessere: per ogni Tavolo vale quella con cui si partecipa già
+      const m = new Map(); let ok = false, ult = null;
+      for (const t of L) try { const r = await pubblica("tavoli_mie", { codice: t.codice }); ok = true; r.tavoli.forEach(v => { v.con = t.codice; const p = m.get(v.id); if (!p || (!p.dentro && (v.dentro || (!p.richiesta && v.richiesta)))) { if (p && !v.riunioni.length) v.riunioni = p.riunioni; m.set(v.id, v); } }); } catch (e) { ult = e; }
+      if (!ok) { if (ult && !ult.rete) aggiornaTessere(); throw ult; }
+      const n = { tavoli: [...m.values()], t: Date.now(), con: "tessera" }; ls.set("tavoliTes", n); return n;
+    }
+    const ctl = new AbortController(), to = setTimeout(() => ctl.abort(), 15000);
+    const r = await fetch(API + (API.includes("?") ? "&" : "?") + "tavoli=1&t=" + Date.now(), { cache: "no-store", signal: ctl.signal }).then(x => x.json()).finally(() => clearTimeout(to));
+    if (r && r.ok && r.tavoli) { const n = { tavoli: r.tavoli, t: Date.now(), con: "" }; ls.set("tavoliTes", n); return n; }
+  } catch (e) { }
+  return Object.assign({}, c, { rete: false });
+}
+/* senza tessera i nomi non si mostrano mai, nemmeno se restano nella copia sul telefono */
+const tavoliVista = (c) => (c.tavoli || []).map(v => tesOk().length ? v : { id: v.id, nome: v.nome, materia: v.materia, obiettivi: v.obiettivi, logo: v.logo, dal: v.dal });
+const tavLogo = (v, g) => /^data:image\/(png|jpeg|webp);base64,/.test(v.logo || "") ? `<img class="tvp-l${g ? " g" : ""}" src="${esc(v.logo)}" alt="">` : `<span class="tvp-l${g ? " g" : ""}">${esc(String(v.nome || "T").slice(0, 1).toUpperCase())}</span>`;
+const quandoR = (r) => { const g = new Date(r.data + "T12:00").toLocaleDateString("it-IT", { weekday: "long", day: "numeric", month: "long" }); return g.charAt(0).toUpperCase() + g.slice(1) + (r.ora ? ", ore " + r.ora : ""); };
+function tavCard(v) {
+  const r = (v.riunioni || [])[0], st = v.dentro ? pill("Partecipi", "v") : v.richiesta && v.richiesta.stato === "In attesa" ? pill("Richiesta inviata", "a") : "";
+  return `<a class="tvp" href="#tavolo/${encodeURIComponent(v.id)}">${tavLogo(v)}<span class="tvp-t"><b>${esc(v.nome)}</b>${v.materia ? `<small>${esc(v.materia)}</small>` : ""}${v.referente ? `<small>Referente ${esc(v.referente)}</small>` : ""}${r ? `<small class="r">${ic("cal")} ${esc(quandoR(r))}</small>` : ""}${st}</span>${ic("next", "prch")}</a>`;
+}
+const VUOLE = "Iscriviti come volontario per partecipare o proporre attività nel quartiere";
+function parteVolontario() {
+  const v = tesVol(), att = volAttivita(volCache()).prossime, p = att[0], n = volNuovi();
+  if (v || sonoVolontario()) return `<section class="atv vol" id="atv-vol"><div class="atv-h"><span class="atv-i">${ic("volontari")}</span><div><h2>Volontario</h2><p>${v ? "Sei nell'Albo dei Volontari" : "Iscrizione all'Albo inviata"}</p></div>${n ? `<em>${n} ${n === 1 ? "novità" : "novità"}</em>` : ""}</div>
+    ${p ? `<a class="atv-p" href="#volontari"><small>PROSSIMA ATTIVITÀ</small><b>${esc(p.titolo)}</b><span>${esc(volQuando(p.att))}${p.att.ritrovo ? " · " + esc(p.att.ritrovo) : ""}</span></a>` : `<p class="atv-v">Per ora nessuna attività in programma.</p>`}
+    <a class="pbt" href="#volontari" id="atv-apri">Attività e comunicazioni</a><a class="atv-l" href="#modulo/proposte">Proponi un'attività nel quartiere</a></section>`;
+  return `<section class="atv vol" id="atv-vol"><div class="atv-h"><span class="atv-i">${ic("volontari")}</span><div><h2>Volontario</h2></div></div>
+    <p class="atv-x">${VUOLE}</p><a class="pbt" href="#modulo/albo" id="atv-iscr">Iscriviti all'Albo dei Volontari</a></section>`;
+}
+function porteTavoli() {          // come si entra nei Tavoli, per chi non ha una tessera
+  return `${sez("Vuoi partecipare?")}${nota("Per vedere i referenti e le riunioni e per partecipare serve una tessera del Comitato: aderente, volontario o partecipante esterno.")}
+    ${righe([{ h: "#modulo/adesione", i: "adesione", bg: "#FDF0EF", col: "#8B1E1E", t: "Aderisci al Comitato", s: "Per chi vive, lavora o studia nel quartiere" }, sonoVolontario() ? null : { h: "#modulo/albo", i: "volontari", bg: "#ECFDF3", col: "#0B4D2E", t: "Diventa volontario", s: "Iscriviti all'Albo dei Volontari" },
+      { h: "#esterno", i: "user", bg: "#F1ECF7", col: "#4B2E6B", t: "Partecipante esterno", s: ls.get("esterno", null) ? "Richiesta " + ls.get("esterno").id + " inviata" : "Esperti e associazioni: chiedi la tessera per i Tavoli" }, { h: "#tessera-aggiungi", i: "tessera", bg: "#EEF2FF", col: "#254EDB", t: "Ho già una tessera", s: "Scrivi il codice di attivazione" }].filter(Boolean))}`;
+}
+function scrAttivita() {
+  const L = tesOk();
+  const disegna = (c) => {
+    const T = tavoliVista(c), miei = T.filter(v => v.dentro), altri = T.filter(v => !v.dentro);
+    pagina(`${testata("Attività Comitato", "Volontari e Tavoli tematici", "#home")}
+      ${L.length ? `<div class="atv-ts">${L.map(t => `<a href="#tessera-qr/${tessere().indexOf(t)}"><i style="background:${tt(t).sw}"></i><span><b>${esc(tt(t).tit)}</b><small>${esc(t.codice)}</small></span><em>QR</em></a>`).join("")}</div>` : ""}
+      ${parteVolontario()}
+      <section class="atv tav" id="atv-tav"><div class="atv-h"><span class="atv-i">${ic("tavoli")}</span><div><h2>Tavoli Tematici</h2><p>Gruppi di lavoro che studiano un tema e preparano proposte per il Direttivo</p></div></div></section>
+      ${miei.length ? `<p class="atv-k">I tuoi Tavoli</p><div class="tvps">${miei.map(tavCard).join("")}</div>` : ""}
+      ${altri.length ? `${miei.length ? `<p class="atv-k">Altri Tavoli</p>` : ""}<div class="tvps">${altri.map(tavCard).join("")}</div>` : ""}
+      ${T.length ? "" : `<p class="phint" id="atv-n">${c.t ? "Per ora non ci sono Tavoli attivi." : c.rete === false ? "Tavoli non disponibili: controlla la connessione e riprova." : "Carico i Tavoli…"}</p>`}
+      ${L.length ? "" : porteTavoli()}`, "#home", true);
+  };
+  const c0 = tavC(); disegna(c0);
+  Promise.all([tavoliScarica(), sonoVolontario() ? volScarica(false) : null]).then(([c]) => { if (/^#attivita/.test(location.hash)) { const y = window.scrollY; disegna(c); window.scrollTo(0, y); } });
+}
+function scrTavoloC(id, giaLetto) {
+  const v = tavoliVista(tavC()).find(x => x.id === id), con = tesOk().length;
+  if (!v) { pagina(`${testata("Tavolo tematico", "", "#attivita")}<p class="phint">${giaLetto ? "Tavolo non trovato: forse è stato chiuso." : "Carico il Tavolo…"}</p>`, "#home", true); if (!giaLetto) tavoliScarica().then(() => { if (location.hash.startsWith("#tavolo/")) scrTavoloC(id, true); }); return; }
+  const rq = v.richiesta, att = rq && rq.stato === "In attesa";
+  pagina(`${testata(v.nome, "Tavolo tematico", "#attivita")}
+    <div class="tvp-h">${tavLogo(v, true)}<div><h1>${esc(v.nome)}</h1>${v.materia ? `<p>${esc(v.materia)}</p>` : ""}${v.dentro ? pill("Partecipi a questo Tavolo", "v") : ""}</div></div>
+    ${v.obiettivi ? `${sez("Di cosa si occupa")}<p class="tvp-o">${esc(v.obiettivi)}</p>` : ""}
+    ${con ? `${sez("Referenti")}${dati([["Referente", v.referente || "—"], ["Vice", v.vice]])}
+      ${sez("Prossime riunioni")}${(v.riunioni || []).length ? `<div class="tvr">${v.riunioni.map(r => `<div><span class="vol-d" aria-hidden="true"><small>${esc(new Date(r.data + "T12:00").toLocaleDateString("it-IT", { month: "short" }).replace(".", "").toUpperCase())}</small><b>${+r.data.slice(8)}</b></span><span><b>${esc(quandoR(r))}</b><small>${esc([r.luogo, r.modalita && r.modalita !== "In presenza" ? r.modalita : ""].filter(Boolean).join(" · ") || "Luogo da definire")}</small>${/^https:\/\//.test(r.link || "") ? `<a href="${esc(r.link)}" target="_blank" rel="noopener">Collegati alla riunione</a>` : ""}</span></div>`).join("")}</div>` : `<p class="phint">${tesTav() && tesTav().tipo === "esterno" && !v.dentro ? "Le riunioni le vedi quando partecipi a questo Tavolo." : "Nessuna riunione in programma."}</p>`}
+      ${v.dentro ? nota("Alle riunioni partecipi con funzione consultiva: le proposte del Tavolo le decide il Direttivo.") : att ? nota("Hai chiesto di partecipare il " + esc(rq.t) + ": decide il Referente del Tavolo.", "am")
+        : `${rq && rq.stato === "Non accolta" ? nota("La richiesta precedente non è stata accolta" + (rq.nota ? ": " + esc(rq.nota) : "") + ".", "am") : ""}<button type="button" class="pbt pb" id="tvp-p">Chiedi di partecipare</button>`}
+      <a class="pbt ps" href="#modulo/proposte">Invia una proposta al Comitato</a>` : porteTavoli()}`, "#home", true);
+  const b = $("#tvp-p"); if (b) b.onclick = () => {
+    const L = tesOk(), o = modale(`<h2>Chiedi di partecipare</h2><p class="sub">Tavolo «${esc(v.nome)}». La richiesta arriva al Referente con il nome della tua tessera.</p>
+      ${L.length > 1 ? `<label class="vr-l" for="tp-t">Con quale tessera</label><select class="in" id="tp-t">${L.map(t => `<option value="${esc(t.codice)}">${esc(tt(t).tit)} · ${esc(t.codice)}</option>`).join("")}</select>` : ""}
+      <label class="vr-l" for="tp-m">Perché vuoi partecipare (facoltativo)</label><textarea class="in" id="tp-m" rows="3" maxlength="500" placeholder="Competenze, zona che conosci, idee"></textarea>
+      <button type="button" class="btn p" id="tp-ok">Invia la richiesta</button><button type="button" class="btn s" id="tp-no">Annulla</button>`);
+    o.querySelector("#tp-no").onclick = chiudiModale;
+    o.querySelector("#tp-ok").onclick = async (e) => { e.target.disabled = true; e.target.textContent = "Invio…";
+      try { await pubblica("tavolo_partecipa", { codice: L.length > 1 ? o.querySelector("#tp-t").value : L[0].codice, tavolo: v.id, motivo: o.querySelector("#tp-m").value.trim() }); chiudiModale(); toast("Richiesta inviata al Referente del Tavolo."); await tavoliScarica(); scrTavoloC(id, true); }
+      catch (x) { e.target.disabled = false; e.target.textContent = "Invia la richiesta"; toast(x.message); } };
+  };
+  if (!giaLetto) { const prima = JSON.stringify(v); tavoliScarica().then(() => { if (location.hash === "#tavolo/" + encodeURIComponent(id) && !$("#ov") && JSON.stringify(tavoliVista(tavC()).find(x => x.id === id)) !== prima) scrTavoloC(id, true); }); }
+}
+/* ---------- richiesta della tessera «Partecipante esterno» ---------- */
+function scrEsterno(sub) {
+  const gia = ls.get("esterno", null);
+  if (gia && sub !== "nuova") { pagina(`${testata("Partecipante esterno", "Tavoli tematici", "#attivita")}${pFatto("Richiesta inviata", "Il Comitato la esamina con il Referente del Tavolo e ti risponde per e-mail. Se è accolta ricevi il codice per attivare la tessera.")}
+      ${ricevuta([["Numero", gia.id], ["Inviata il", gia.t], ["E-mail", gia.email]])}<a class="pbt pb" href="#tessera-aggiungi">Ho ricevuto il codice</a><a class="pbt ps" href="#attivita">Torna alle attività</a><a class="pbt ps" href="#esterno/nuova">Invia un'altra richiesta</a>`, "#home"); return; }
+  const p = profilo(), nn = String(p.nome || "").trim().split(/\s+/), T = tavoliVista(tavC());
+  const c = (id, l, t, req, ph, v, ac) => `<div class="f"><label for="es_${id}">${esc(l)}${req ? ' <span class="req">*</span>' : ""}</label><input class="in" id="es_${id}" type="${t}" maxlength="120" ${ac ? `autocomplete="${ac}"` : ""} placeholder="${esc(ph || "")}" value="${esc(v || "")}"></div>`;
+  pagina(`${testata("Partecipante esterno", "Chiedi la tessera per i Tavoli tematici", "#attivita")}
+    ${nota("Per esperti e rappresentanti di associazioni che non sono aderenti. La tessera vale solo per i Tavoli tematici: partecipi alle riunioni su invito del Referente, con funzione consultiva e senza voto.")}
+    <div class="es-f">${c("nome", "Nome", "text", true, "", nn.length > 1 ? nn.slice(0, -1).join(" ") : "", "given-name")}${c("cognome", "Cognome", "text", true, "", nn.length > 1 ? nn[nn.length - 1] : "", "family-name")}${c("email", "E-mail", "email", true, "", p.email, "email")}${c("telefono", "Telefono", "tel", false, "Facoltativo", p.telefono, "tel")}
+      ${c("ente", "Ente o associazione", "text", false, "Se rappresenti un'associazione o un ente", "", "organization")}${c("qualifica", "Competenza o professione", "text", false, "es. agronomo, insegnante, ingegnere")}
+      <div class="f"><span class="lb">A quali Tavoli vuoi partecipare</span><div class="es-t" id="es_tav">${T.length ? T.map(v => `<label>${tavLogo(v)}<span>${esc(v.nome)}</span><input type="checkbox" value="${esc(v.id)}"></label>`).join("") : `<p class="phint">Carico i Tavoli…</p>`}</div></div>
+      <div class="f"><label for="es_motivo">Perché vuoi partecipare</label><textarea class="in" id="es_motivo" rows="3" maxlength="800"></textarea></div>
+      <input id="es_website" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px">
+      <div class="es-i"><p>${esc(INFO("gestire la partecipazione ai Tavoli tematici"))}</p><button type="button" class="link" id="es-inf">Leggi l'informativa completa</button></div>
+      <label class="pck"><input type="checkbox" id="es-ok"><i>✓</i><span>Ho letto l'informativa sui dati personali</span></label></div>
+    <p class="perr" id="es-e" role="alert" hidden></p><button type="button" class="pbt pb" id="es-inv">Invia la richiesta</button><a class="pbt ps" href="#attivita">Annulla</a>`, false);
+  if (!T.length) tavoliScarica().then(k => { const b = $("#es_tav"); if (b) b.innerHTML = tavoliVista(k).map(v => `<label>${tavLogo(v)}<span>${esc(v.nome)}</span><input type="checkbox" value="${esc(v.id)}"></label>`).join("") || `<p class="phint">Nessun Tavolo disponibile ora: puoi inviare lo stesso la richiesta.</p>`; });
+  $(".es-f").addEventListener("input", () => { $("#es-e").hidden = true; });
+  $("#es-inf").onclick = () => informativaCompleta();
+  $("#es-inv").onclick = async () => {
+    const g = (k) => $("#es_" + k).value.trim(), er = $("#es-e"), ko = (m, k) => { er.textContent = m; er.hidden = false; const x = k && $("#es_" + k); (x || er).scrollIntoView({ block: "center" }); if (x) x.focus(); };
+    er.hidden = true;
+    if (g("nome").length < 2) return ko("Scrivi il nome.", "nome"); if (g("cognome").length < 2) return ko("Scrivi il cognome.", "cognome");
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(g("email"))) return ko("Scrivi un indirizzo e-mail valido: serve per ricevere il codice della tessera.", "email");
+    if (!g("ente") && !g("qualifica")) return ko("Scrivi l'ente o l'associazione, oppure la tua competenza.", "ente");
+    if (!$("#es-ok").checked) return ko("Conferma di aver letto l'informativa.");
+    const b = $("#es-inv"); b.disabled = true; b.textContent = "Invio…";
+    try { const r = await pubblica("esterno_richiesta", { richiesta: { nome: g("nome"), cognome: g("cognome"), email: g("email"), telefono: g("telefono"), ente: g("ente"), qualifica: g("qualifica"), motivo: g("motivo"), website: g("website"), consenso: true, tavoli: $$("#es_tav input:checked").map(x => x.value) } });
+      ls.set("esterno", { id: r.id, t: pOra(), email: g("email") }); if (location.hash === "#esterno") scrEsterno(); else location.hash = "#esterno"; }
+    catch (x) { b.disabled = false; b.textContent = "Invia la richiesta"; ko(x.rete ? "Senza rete la richiesta non parte: riprova quando sei connesso." : x.message); }
+  };
+}
 
 function route() {
   chiudiModale();
@@ -1543,6 +1667,9 @@ function route() {
   else if (!PORT && a === "lascia") scrLascia(b);
   else if (!PORT && a === "lasciato") scrLasciato(b);
   else if (a === "volontari" && !PORT) scrVolontari(b === "benvenuto");
+  else if (!PORT && (a === "attivita" || a === "tavoli")) scrAttivita();
+  else if (!PORT && a === "tavolo") scrTavoloC(decodeURIComponent(b || ""));
+  else if (!PORT && a === "esterno") scrEsterno(b);
   else scrHome();
 }
 if (PORT) {

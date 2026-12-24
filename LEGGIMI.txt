@@ -1,4 +1,4 @@
-APP CITTADINO 1.7 – Comitato Lavagnola & limitrofi
+APP CITTADINO 1.8 – Comitato Lavagnola & limitrofi
 
 App per tutti i cittadini, separata dal Portale e dal Gestionale. Grafica: progetto Figma «App Cittadini».
 Unico collegamento con il Comitato: i moduli inviati vanno all'archivio (indirizzo in config.js)
@@ -27,4 +27,11 @@ Novità 1.7 – tessere e risposte dei volontari (grafica Figma «Le mie tessere
 - tessera volontario: la casella in Home diventa «Volontari» e apre la pagina dei volontari, dove a ogni avviso del Comitato
   si risponde dall'app con «Partecipo», «Forse» o «Non posso» e un messaggio (prima serviva un'e-mail);
 - le risposte arrivano nel Gestionale (sotto l'avviso) e ai referenti dell'attività nell'App Direttivo.
-Serve l'archivio 2.12.0 (Code.gs aggiornato e nuova versione del deployment). Nuovo file: logo-bianco.png.
+
+Novità 1.8 – «Attività Comitato»:
+- con almeno una tessera la casella in Home diventa «Attività Comitato»: parte «Volontario» e parte «Tavoli Tematici»;
+- chi non ha una tessera vede i Tavoli con logo e riepilogo, senza nomi; con la tessera vede referente, vice e riunioni
+  in programma e può chiedere di partecipare (decide il Referente del Tavolo);
+- nuova tessera «Partecipante esterno», solo per i Tavoli: si chiede da «Attività Comitato» e la rilasciano i Coordinatori;
+- pagina dei volontari rifatta: schede Attività e Comunicazioni, risposta con un tocco; le funzioni sono le stesse.
+Serve l'archivio 2.13.0 (Code.gs aggiornato e nuova versione del deployment).
