@@ -120,7 +120,7 @@ textarea.in{min-height:120px;resize:vertical;line-height:1.45}
 .avv p{margin:0;font-size:13px;line-height:18px;color:var(--muted);white-space:pre-line}
 .avv a{display:inline-block;margin-top:6px;font-size:13px;font-weight:600}
 .avv p.lungo{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
-.ov.full .d{max-height:92vh;overflow:auto}.ov.full #avv-full-ok{position:sticky;bottom:0;flex:none;box-shadow:0 -10px 18px #fff}
+.ov.full>.d{max-height:92vh;overflow:auto}.ov.full #avv-full-ok{position:sticky;bottom:0;flex:none;box-shadow:0 -10px 18px #fff}
 .avv-full{display:flex;flex-direction:column;gap:8px}.avv-full small{font-size:11px;font-weight:700;letter-spacing:.2px}.avv-full h2{font-size:20px;line-height:26px}
 .avv-full-t{font-size:15px;line-height:1.55;white-space:pre-line;overflow-wrap:anywhere}
 .avv-full a{font-weight:600}
@@ -181,8 +181,8 @@ textarea.in{min-height:120px;resize:vertical;line-height:1.45}
 .li small{display:block;color:var(--muted);font-size:12px;font-weight:600}.li b{display:block;font-size:15px;line-height:20px}.li em{font-style:normal;font-size:12px;color:var(--primary);font-weight:600}
 /* finestra */
 .ov{position:fixed;inset:0;z-index:100;background:rgba(16,22,35,.55);display:flex;align-items:flex-end;justify-content:center}
-.ov .d{background:#fff;border-radius:24px 24px 0 0;width:100%;max-width:520px;padding:24px 20px calc(20px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:12px}
-@media(min-width:560px){.ov{align-items:center}.ov .d{border-radius:24px}}
+.ov>.d{background:#fff;border-radius:24px 24px 0 0;width:100%;max-width:520px;max-height:94dvh;overflow:auto;box-sizing:border-box;padding:24px 20px calc(20px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:12px}
+@media(min-width:560px){.ov{align-items:center}.ov>.d{border-radius:24px}}
 .ov h2{margin:0;font-size:22px}.ov p{margin:0;font-size:15px;line-height:1.5}
 .toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:#101623;color:#fff;padding:12px 16px;border-radius:12px;font-size:14px;z-index:120;max-width:90%}
 /* allerta */
@@ -520,6 +520,30 @@ body.proto{background:#F6F7F9}
 .vq{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;width:100%}.vq button{border:0;border-radius:11px;min-height:46px;font:inherit;font-weight:700;font-size:14px;cursor:pointer;padding:0 4px}.vq .vd-v{background:#0A4D2E;color:#fff}.vq .vd-a{background:#FFF3D6;color:#7A4B00}.vq .vd-r{background:#F1F2F4;color:#4B5563}
 .vv{text-align:center;background:#fff;border-radius:16px;padding:30px 20px;color:#6B7280}.vv .i{width:28px;height:28px}.vv b{display:block;color:#101623;font-size:16px;margin-top:6px}.vv p{margin:4px 0 0;font-size:14px}.vfoot .link{border:0;background:none;font:inherit;font-size:13.5px;color:#6B7280;text-decoration:underline;padding:8px;cursor:pointer}.vfoot{display:flex;flex-direction:column;align-items:center;gap:6px}.vfoot a{color:#254EDB;font-weight:600;font-size:14.5px;padding:8px}
 .ps .vol-i{width:44px;height:44px;border-radius:13px;display:grid;place-items:center;flex:none;align-self:flex-start}
+
+/* 1.9 portafoglio nel Profilo: di ogni tessera dietro si vedono logo e tipo */
+.waf{display:flex;flex-direction:column;gap:12px}.waf-h{display:flex;align-items:center;justify-content:space-between;gap:12px}.waf-h h3{margin:0;font-size:18px}.waf-h a{display:inline-flex;align-items:center;gap:6px;min-height:44px;font-weight:700;font-size:14.5px;text-decoration:none}.waf-h .i{width:18px;height:18px}
+.tstack.wal{max-width:420px;width:100%;margin:0 auto}.tstack.wal>a+a{margin-top:-42.5%}.tstack.wal>a{position:relative}.tstack.wal>a:focus-visible{outline:3px solid var(--primary);outline-offset:2px;z-index:2}
+.tstack.wal .tc{box-shadow:0 -5px 14px -5px rgba(16,22,35,.5),0 10px 22px -12px rgba(16,22,35,.45)}.waf-p{margin:0;text-align:center;font-size:13px;color:var(--muted)}.waf-v{background:#fff;border:1px solid var(--border);border-radius:16px;padding:16px;display:grid;gap:14px}.waf-v p{margin:0;font-size:14px;line-height:1.5}
+/* 1.9 Tavoli: solo titolo e sottotitolo */
+.tvp{min-height:82px;box-sizing:border-box}
+/* 1.9 Consiglio Direttivo: referenti di zona e contatti */
+.atv.dirz{background:#FBEDEC;color:#5E1212}.atv.dirz .atv-i{background:#8B1E1E;color:#fff}
+.dz{background:#fff;border-radius:16px;overflow:hidden}.dz table{width:100%;border-collapse:collapse;font-size:15px}.dz caption{text-align:left;font-weight:700;font-size:15px;padding:14px 16px 10px;color:#101623}
+.dz th{font-size:12.5px;font-weight:600;color:#5B6170;text-align:left;padding:8px 16px;background:#F6F7F9}.dz td{padding:12px 16px;border-top:1px solid #EEF0F3;vertical-align:middle}.dz tbody:first-of-type tr:first-child td{border-top:0}
+.dz .z b,.dz .z small,.dz .p b,.dz .p small{display:block}.dz .z b{font-weight:700;line-height:1.3}.dz small{font-size:12.5px;color:#5B6170;line-height:1.35;margin-top:1px}.dz .p b{font-weight:600;line-height:1.3}
+.dz .c{width:1%;white-space:nowrap}.dz-c{display:flex;gap:8px;justify-content:flex-end}.dz-c a,.dz-c button{width:44px;height:44px;border-radius:50%;border:0;background:#F7E3E1;color:#8B1E1E;display:grid;place-items:center;cursor:pointer}.dz-c .i{width:19px;height:19px}.dz-c a:focus-visible,.dz-c button:focus-visible{outline:3px solid #254EDB;outline-offset:2px}
+.dz .nr td{color:#5B6170;background:#FCFCFD}.dz .nr b{font-weight:600}
+@media(max-width:699px){.dz thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}.dz table,.dz tbody{display:block}.dz tr{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:3px 12px;padding:13px 16px;border-top:1px solid #EEF0F3}.dz tbody:first-of-type tr:first-child{border-top:0}
+  .dz td,.dz tbody:first-of-type tr:first-child td{padding:0;border:0}.dz .c{grid-column:2;grid-row:1/3;align-self:center;width:auto}.dz .z{grid-column:1}.dz .p{grid-column:1}.dz .p b{font-weight:500;font-size:14.5px}.dz .p small{display:inline}.dz .nr{grid-template-columns:1fr}.dz .nr td{background:none}}
+.dzm{display:flex;flex-direction:column;gap:2px}.dzm b{font-size:16px}.dzm a{overflow-wrap:anywhere}
+@media(max-width:699px){.dz caption{display:block;white-space:nowrap}}
+
+/* 1.10 appunti e allegati delle riunioni */
+.tvp.tap{width:100%;border:0;font:inherit;text-align:left;cursor:pointer;min-height:64px}.tvo{margin-top:8px;font-size:14px}.tvo summary{cursor:pointer;font-weight:700;color:#254EDB;min-height:44px;display:flex;align-items:center}.tvo ol{margin:0 0 8px;padding-left:20px;line-height:1.45}.tvo li{margin-bottom:4px;overflow-wrap:anywhere}
+.tva-f{display:grid;gap:8px;margin-top:4px}.tva-f button{display:flex;gap:8px;align-items:center;min-height:44px;padding:8px 12px;border:1px solid #D9DEE8;border-radius:11px;background:#fff;color:#254EDB;font:600 14px/1.35 inherit;font-family:inherit;text-align:left;cursor:pointer;overflow-wrap:anywhere}.tva-f .i{width:18px;height:18px;flex:none}
+.tat{font-size:15.5px;line-height:1.55;overflow-wrap:anywhere}.tat h2{font-size:18px!important;margin:12px 0 4px!important}.tat h3{font-size:16px;margin:10px 0 4px}.tat p{margin:0 0 8px!important}.tat ul,.tat ol{margin:0 0 8px;padding-left:22px}
+.tvr .vol-d small{color:#254EDB}
 </style>
 </head>
 <body>
