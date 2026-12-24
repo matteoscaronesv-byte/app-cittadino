@@ -13,7 +13,7 @@ const GSR = () => !!(window.google && google.script && google.script.run);
 const HS = "https:" + "/" + "/";
 const LOGO = window.APP_LOGO || "logo.png";
 const CFG = window.APP_CITTADINO || {};
-const VERSIONE = "1.11";
+const VERSIONE = "1.12";
 const LS = SPER ? "ctcitsp_" : "ctcit_";             // memorie separate: le due app possono stare sullo stesso indirizzo GitHub
 const EMAIL = "quartierelavagnolacomitato@gmail.com";
 const ZONE = ["Lavagnola", "Valle Lavanestro (Montemoro, Maschio)", "Valle Letimbro (San Bernardo in Valle, Santuario, Cimavalle)",
@@ -368,7 +368,7 @@ function scrHome() {
       ${PORT ? `<a class="mc c-red" href="#allerta"><span class="ic">${ic("meteo")}</span><span><b>Allerta meteo</b><small>Livelli ARPAL, Letimbro e pioggia</small></span></a>` : casellaTessera()}
     </div></section>
     ${tesVol() ? "" : volHomeHtml()}
-    ${PORT || tessere().some(attiva) ? "" : `<a class="att-home" id="att-home" href="#attivita"><span class="ic lgo"><img src="logo-tavoli.png" alt=""></span><span style="flex:1"><b>Attività del Comitato</b><small>Volontari e Tavoli tematici: scopri come partecipare</small></span>${ic("next")}</a>`}
+    ${PORT || tessere().some(attiva) ? "" : `<a class="att-home" id="att-home" href="#attivita"><span class="ic lgo"><img src="logo-comitato.png" alt=""></span><span style="flex:1"><b>Attività del Comitato</b><small>Volontari e Tavoli tematici: scopri come partecipare</small></span>${ic("next")}</a>`}
     ${sportelloHtml()}
     <p class="hint" style="text-align:center">App Cittadino${SPER ? " Sperimentale" : ""} ${VERSIONE} · <a href="#profilo">Informativa e contatti</a></p>
   </div>${nav("#home")}</main>`;
@@ -833,7 +833,7 @@ function volQuando(t) {
    senza tessera porta al Profilo per aggiungerla; 1.8: con almeno una tessera diventa «Attività Comitato» (volontari e Tavoli tematici) */
 function casellaTessera() {
   const l = tessere().filter(attiva), n = tesVol() ? volNuovi() : 0;
-  return l.length ? `<a class="mc c-att" href="#attivita" id="mc-att"><span class="ic lgo"><img src="logo-tavoli.png" alt="">${n ? `<i class="dot" aria-label="${n} novità"></i>` : ""}</span><span><b>Attività Comitato</b><small>Volontari e Tavoli tematici</small></span></a>`
+  return l.length ? `<a class="mc c-att" href="#attivita" id="mc-att"><span class="ic lgo"><img src="logo-comitato.png" alt="">${n ? `<i class="dot" aria-label="${n} novità"></i>` : ""}</span><span><b>Attività Comitato</b><small>Volontari e Tavoli tematici</small></span></a>`
     : `<a class="mc c-tes" href="#profilo/tessere" id="mc-tes"><span class="ic">${ic("tessera")}</span><span><b>Aggiungi la tessera</b><small>Aderenti, volontari, esterni: scrivi il codice</small></span></a>`;
 }
 const tesVol = () => PORT ? null : tessere().find(t => t.tipo === "volontario" && t.stato === "Attiva");
