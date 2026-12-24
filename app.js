@@ -13,7 +13,7 @@ const GSR = () => !!(window.google && google.script && google.script.run);
 const HS = "https:" + "/" + "/";
 const LOGO = window.APP_LOGO || "logo.png";
 const CFG = window.APP_CITTADINO || {};
-const VERSIONE = "1.12";
+const VERSIONE = "1.13";
 const LS = SPER ? "ctcitsp_" : "ctcit_";             // memorie separate: le due app possono stare sullo stesso indirizzo GitHub
 const EMAIL = "quartierelavagnolacomitato@gmail.com";
 const ZONE = ["Lavagnola", "Valle Lavanestro (Montemoro, Maschio)", "Valle Letimbro (San Bernardo in Valle, Santuario, Cimavalle)",
@@ -59,6 +59,7 @@ const P = {
   tessera: '<rect width="20" height="14" x="2" y="5" rx="2"/><path d="M2 10h20"/><path d="M6 15h4"/>',
   cal: '<rect width="18" height="18" x="3" y="4" rx="2"/><path d="M16 2v4"/><path d="M8 2v4"/><path d="M3 10h18"/>',
   doc: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M16 13H8"/><path d="M16 17H8"/>',
+  chat: '<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><path d="M8 9h8M8 13h5"/>',
   mail: '<rect width="20" height="16" x="2" y="4" rx="2"/><path d="m22 7-10 5L2 7"/>',
 };
 const ic = (n, cls = "") => `<svg class="i ${cls}" viewBox="0 0 24 24" aria-hidden="true">${P[n] || ""}</svg>`;
@@ -373,6 +374,7 @@ function scrHome() {
     <p class="hint" style="text-align:center">App Cittadino${SPER ? " Sperimentale" : ""} ${VERSIONE} · <a href="#profilo">Informativa e contatti</a></p>
   </div>${nav("#home")}</main>`;
   const ih = $("#inst-home"); if (ih) legaInstalla(ih);
+  if (!PORT && msgC().length && Date.now() - MSG_T > 6e5) { const p = msgNuovi(); msgScarica().then(ok => { const m = $("#mc-att"); if (ok && m && msgNuovi() !== p) m.outerHTML = casellaTessera(); }); }          // 1.13 risposte del Direttivo
   striscia();
   avvisiScarica(false).then(() => { aggiornaSportello(); const n = avvisiNuovi(), a = $('.nav a[href="#avvisi"] .nav-i'); if (n && a && !a.querySelector(".dot")) a.insertAdjacentHTML("beforeend", `<span class="dot" aria-label="${n} nuovi"></span>`); });
 }
@@ -832,8 +834,8 @@ function volQuando(t) {
 /* 1.7 casella della tessera in Home (al posto di «Allerta meteo», che resta nella striscia in alto e nel menu):
    senza tessera porta al Profilo per aggiungerla; 1.8: con almeno una tessera diventa «Attività Comitato» (volontari e Tavoli tematici) */
 function casellaTessera() {
-  const l = tessere().filter(attiva), n = tesVol() ? volNuovi() : 0;
-  return l.length ? `<a class="mc c-att" href="#attivita" id="mc-att"><span class="ic lgo"><img src="logo-comitato.png" alt="">${n ? `<i class="dot" aria-label="${n} novità"></i>` : ""}</span><span><b>Attività Comitato</b><small>Volontari e Tavoli tematici</small></span></a>`
+  const l = tessere().filter(attiva), n = (tesVol() ? volNuovi() : 0) + msgNuovi();
+  return l.length ? `<a class="mc c-att" href="#attivita" id="mc-att"><span class="ic lgo"><img src="logo-comitato.png" alt="">${n ? `<i class="dot" aria-label="${n} novità"></i>` : ""}</span><span><b>Attività Comitato</b><small>${msgNuovi() ? "Hai una risposta dal Direttivo" : "Volontari, Tavoli e Direttivo"}</small></span></a>`
     : `<a class="mc c-tes" href="#profilo/tessere" id="mc-tes"><span class="ic">${ic("tessera")}</span><span><b>Aggiungi la tessera</b><small>Aderenti, volontari, esterni: scrivi il codice</small></span></a>`;
 }
 const tesVol = () => PORT ? null : tessere().find(t => t.tipo === "volontario" && t.stato === "Attiva");
@@ -1563,32 +1565,77 @@ const tavCard = (v) => `<a class="tvp" href="#tavolo/${encodeURIComponent(v.id)}
 const dirC = () => tesOk().length ? ls.get("direttivoTes", null) : null;
 async function dirScarica() {
   if (!tesOk().length) { ls.del("direttivoTes"); return null; } if (!API || navigator.onLine === false) return dirC();
-  for (const t of tesOk()) try { const r = await pubblica("direttivo_citt", { codice: t.codice }), n = { componenti: r.componenti || [], email: r.email || "", t: Date.now() }; ls.set("direttivoTes", n); return n; } catch (e) { }
+  for (const t of tesOk()) try { const r = await pubblica("direttivo_citt", { codice: t.codice }), n = { componenti: r.componenti || [], email: r.email || "", messaggi: !!r.messaggi, t: Date.now() }; ls.set("direttivoTes", n); return n; } catch (e) { }
   return dirC();
 }
 const zonaDue = (x) => { const m = String(x).match(/^([^(–]+?)\s*(?:\(([^)]*)\))?\s*(?:–\s*(.*))?$/) || []; return [String(m[1] || x).trim(), [m[2], m[3]].filter(Boolean).join(" · ")]; };
 const telP = (t) => String(t || "").replace(/[^\d+]/g, "");
-let DZ = [];
-function parteDirettivo() {
-  const testa = (p) => `<section class="atv dirz" id="atv-dir"><div class="atv-h"><img class="atv-lg" src="logo-direttivo.png" alt=""><div><h2>Consiglio Direttivo</h2><p>${p}</p></div></div></section>`;
-  if (!tesOk().length) return testa("Con una tessera del Comitato vedi chi è il referente della tua zona e come contattarlo.") + (EMAIL ? righe([{ h: "mailto:" + EMAIL, i: "mail", t: "Scrivi al Comitato", s: EMAIL }]) : "");
-  const d = dirC(), C = (d && d.componenti) || [];
-  if (!C.length) return testa("I referenti delle zone e i loro contatti") + `<p class="phint">${navigator.onLine === false ? "Referenti non disponibili: controlla la connessione e riprova." : d ? "I referenti non sono ancora indicati." : "Carico i referenti…"}</p>`;
-  DZ = C; const z = new Map(); C.forEach((c, n) => (c.zone || []).forEach(x => z.set(x, (z.get(x) || []).concat(n))));
-  const cont = (n) => { const c = C[n]; return `<div class="dz-c">${c.telefono ? `<a href="tel:${esc(telP(c.telefono))}" aria-label="Chiama ${esc(c.nome)}">${ic("tel")}</a>` : ""}<button type="button" data-dz="${n}" aria-label="Contatti di ${esc(c.nome)}">${ic("mail")}</button></div>`; };
-  const guida = C.map((c, n) => n).filter(n => C[n].coord || /segretari/i.test(C[n].ruolo || ""));
-  return testa("I referenti delle zone e i loro contatti") + `
-    ${guida.length ? `<div class="dz"><table><caption>Coordinatori e Segretario</caption><thead><tr><th scope="col">Nome</th><th scope="col">Ruolo</th><th scope="col">Contatti</th></tr></thead><tbody>${guida.map(n => `<tr><td class="z"><b>${esc(C[n].nome)}</b></td><td class="p"><small>${esc(C[n].ruolo || "Coordinatore")}</small></td><td class="c">${cont(n)}</td></tr>`).join("")}</tbody></table></div>` : ""}
-    ${z.size ? `<div class="dz" id="dz-zone"><table><caption>Referenti di zona</caption><thead><tr><th scope="col">Zona</th><th scope="col">Referente</th><th scope="col">Contatti</th></tr></thead><tbody>${[...z].sort((a, b) => a[0].localeCompare(b[0], "it")).map(([x, N]) => { const [b, s] = zonaDue(x); return N.map((n, k) => `<tr><td class="z"><b>${esc(b)}</b>${s ? `<small>${esc(s)}</small>` : ""}</td><td class="p"><b>${esc(C[n].nome)}</b></td><td class="c">${cont(n)}</td></tr>`).join(""); }).join("")}</tbody></table></div>` : `<p class="phint">Le zone non hanno ancora un referente: scrivi al Comitato.</p>`}`;
+/* ---------- 1.13 pagina «Consiglio Direttivo» (#direttivo), nello stesso ordine dell'App Direttivo: referenti di zona, zone libere, componenti.
+   Ogni componente si contatta con telefono (se ha scelto di mostrarlo), messaggio nell'app (azioni «msg_citt_…») ed e-mail (la sua o quella del Comitato). ---------- */
+const msgC = () => tesOk().length ? ls.get("msgDir", []) || [] : [];
+const msgNuovi = () => msgC().reduce((n, c) => n + (c.nuovi ? 1 : 0), 0);
+let MSG_T = 0;
+async function msgScarica(letta, n) {
+  if (!tesOk().length) { ls.del("msgDir"); return false; } if (!API || navigator.onLine === false) return false;
+  let ok = false; const L = [];
+  for (const t of tesOk()) try { const r = await pubblica("msg_citt_mie", { codice: t.codice, letta: letta || "", n: n || 0 }); ok = true; (r.conversazioni || []).forEach(c => L.push(Object.assign(c, { con: t.codice }))); } catch (e) { }
+  if (ok) { ls.set("msgDir", L); MSG_T = Date.now(); } return ok;
 }
-function legaDirettivo() {
-  $$("[data-dz]").forEach(b => b.onclick = () => { const c = DZ[+b.dataset.dz], em = c.email || (dirC() || {}).email || EMAIL, ogg = c.email ? "" : "?subject=" + encodeURIComponent("Per " + c.nome + (c.zone && c.zone.length ? " – " + zonaDue(c.zone[0])[0] : ""));
-    const o = modale(`<h2>${esc(c.nome)}</h2><p class="sub">${esc(c.ruolo || "Componente")} · Consiglio Direttivo</p>
-      ${c.zone && c.zone.length ? `<div class="dzm"><small>Referente per</small><b>${c.zone.map(x => esc(zonaDue(x)[0])).join(", ")}</b></div>` : ""}
-      ${c.telefono ? `<a class="btn p" href="tel:${esc(telP(c.telefono))}">${ic("tel")} Chiama ${esc(c.telefono)}</a>` : ""}
-      <a class="btn ${c.telefono ? "s" : "p"}" href="mailto:${esc(em)}${ogg}">${ic("mail")} ${c.email ? "Scrivi un'e-mail" : "Scrivi al Comitato"}</a>
-      <p class="sub">${c.email ? esc(c.email) : "Il messaggio arriva a " + esc(em) + ", con il nome del referente nell'oggetto."}</p><button type="button" class="btn t" id="dz-x">Chiudi</button>`);
-    o.querySelector("#dz-x").onclick = chiudiModale; });
+const inizD = (n) => String(n || "?").trim().split(/\s+/).slice(0, 2).map(x => x[0] || "").join("").toUpperCase();
+const avD = (c, n) => `<span class="dc-av${c.coord ? " co" : ""}" style="width:${n}px;height:${n}px;font-size:${Math.round(n * .36)}px" aria-hidden="true">${esc(inizD(c.nome))}</span>`;
+const mailD = (c) => { const em = c.email || (dirC() || {}).email || EMAIL; return "mailto:" + em + (c.email ? "" : "?subject=" + encodeURIComponent("Per " + c.nome)); };
+const msgH = (c) => "#direttivo-msg/" + encodeURIComponent(c.nome);
+const msgPuo = () => !!(dirC() || {}).messaggi;          // l'archivio non ancora aggiornato non ha i messaggi
+const conN = (c) => msgC().filter(m => m.per === c.nome).reduce((n, m) => n + m.nuovi, 0);
+function parteDirettivo() {
+  const n = msgNuovi(), con = tesOk().length;
+  return `<section class="atv dirz" id="atv-dir"><div class="atv-h"><img class="atv-lg" src="logo-direttivo.png" alt=""><div><h2>Consiglio Direttivo</h2><p>${con ? "Referenti della tua zona e componenti: chiama, manda un messaggio o scrivi un'e-mail" : "Con una tessera del Comitato vedi chi è il referente della tua zona e come contattarlo."}</p></div>${n ? `<em>${n === 1 ? "1 risposta" : n + " risposte"}</em>` : ""}</div>
+    ${con ? `<a class="pbt" id="atv-dirv" href="#direttivo">Vedi i componenti</a>` : ""}</section>` + (con || !EMAIL ? "" : righe([{ h: "mailto:" + EMAIL, i: "mail", t: "Scrivi al Comitato", s: EMAIL }]));
+}
+function scrDirettivoC(letto) {
+  const testa = testata("Consiglio Direttivo", "Referenti di zona e componenti", "#attivita"), logo = `<img class="dir-lg" src="logo-direttivo.png" alt="Logo del Consiglio Direttivo">`;
+  if (!tesOk().length) { pagina(`${testa}${logo}${porteTavoli().replace("i referenti e le riunioni e per partecipare", "i componenti del Direttivo e contattarli")}${EMAIL ? righe([{ h: "mailto:" + EMAIL, i: "mail", t: "Scrivi al Comitato", s: EMAIL }]) : ""}`, "#home", true); return; }
+  const d = dirC(), C = (d && d.componenti) || [], z = {}, M = msgC();
+  C.forEach(c => (c.zone || []).forEach(x => (z[x] = z[x] || []).push(c)));
+  const zon = [...ZONE.filter(x => z[x] || !/^fuori dal/i.test(x)), ...Object.keys(z).filter(x => !ZONE.includes(x))], conR = zon.filter(x => z[x]), lib = zon.filter(x => !z[x]);
+  const tondi = (c) => `${c.telefono ? `<a href="tel:${esc(telP(c.telefono))}" aria-label="Chiama ${esc(c.nome)}">${ic("tel")}</a>` : ""}${msgPuo() ? `<a href="${msgH(c)}" aria-label="Manda un messaggio a ${esc(c.nome)}">${ic("chat")}</a>` : ""}<a href="${esc(mailD(c))}" aria-label="${c.email ? "Scrivi un'e-mail a " + esc(c.nome) : "Scrivi al Comitato per " + esc(c.nome)}">${ic("mail")}</a>`;
+  const tz = (x, k) => { const [b, s] = zonaDue(x); return k ? "" : `<b>${esc(b)}</b>${s ? `<small>${esc(s)}</small>` : ""}`; };
+  pagina(`${testa}${logo}
+    ${!C.length ? `<p class="phint">${letto ? (navigator.onLine === false ? "Componenti non disponibili: controlla la connessione e riprova." : "I componenti non sono ancora disponibili: riprova più tardi.") : "Carico i componenti…"}</p>` : `
+    ${M.length ? `${sez("I tuoi messaggi")}<div class="tvps">${M.map(m => { const u = m.scambi[m.scambi.length - 1] || {}; return `<a class="tvp" href="#direttivo-msg/${encodeURIComponent(m.per)}">${avD(C.find(c => c.nome === m.per) || { nome: m.per }, 44)}<span class="tvp-t"><b>${esc(m.per)}</b><small class="un">${u.da === "c" ? "Tu: " : ""}${esc(u.x)}</small></span>${m.nuovi ? `<em class="msg-n" aria-label="${m.nuovi} da leggere">${m.nuovi}</em>` : ""}${ic("next", "prch")}</a>`; }).join("")}</div>` : ""}
+    ${sez("Referenti di zona · " + conR.length + " su " + zon.length)}
+    <div class="dcz-w"><table class="dcz"><thead><tr><th scope="col">Zona</th><th scope="col">Referente</th><th scope="col">Contatti</th></tr></thead><tbody>
+      ${conR.map(x => z[x].map((c, k) => `<tr class="${k ? "seg" : ""}"><td class="z">${tz(x, k)}</td><td class="r"><span>${avD(c, 32)}<span><b>${esc(c.nome)}</b><small>${esc(c.ruolo || "Componente")}</small></span></span></td><td class="c"><div>${tondi(c)}</div></td></tr>`).join("")).join("")}
+      ${lib.map(x => `<tr class="lib"><td class="z">${tz(x, 0)}</td><td class="r">Senza referente</td><td></td></tr>`).join("")}</tbody></table></div>
+    ${sez("Componenti · " + C.length)}
+    <div class="dcg">${C.map(c => `<div class="dcc" data-comp="${esc(c.nome)}"><div class="dcc-h">${avD(c, 46)}<span><b>${esc(c.nome)}</b><small>${esc(c.ruolo || "Componente")}</small></span></div>
+      ${(c.zone || []).length ? `<div class="dcc-r"><small>Referente di zona</small><div>${c.zone.map(x => pill(zonaDue(x)[0], "v")).join("")}</div></div>` : ""}
+      ${c.incarichi ? `<div class="dcc-r"><small>Incarichi</small><p>${esc(c.incarichi)}</p></div>` : ""}
+      ${(c.tavoli || []).length ? `<div class="dcc-r"><small>Tavoli tematici</small><div>${c.tavoli.map(t => `<a class="ppl b" href="#tavolo/${encodeURIComponent(t.id)}">${esc(t.nome)} · ${esc(t.ruolo)}</a>`).join("")}</div></div>` : ""}
+      <div class="dcc-c">${c.telefono ? `<a href="tel:${esc(telP(c.telefono))}">${ic("tel")}Chiama</a>` : ""}${msgPuo() ? `<a href="${msgH(c)}">${ic("chat")}Messaggio${conN(c) ? `<em class="msg-n">${conN(c)}</em>` : ""}</a>` : ""}<a href="${esc(mailD(c))}">${ic("mail")}E-mail</a></div>
+      ${c.email ? "" : `<p class="dcc-n">L'e-mail arriva alla casella del Comitato, con il suo nome nell'oggetto.</p>`}</div>`).join("")}</div>
+    ${nota("Il telefono compare solo per i componenti che hanno scelto di mostrarlo. Per segnalare un problema del quartiere usa il modulo: riceve un numero e puoi seguirlo.")}<a class="pbt ps" href="#modulo/segnalazione">Segnala un problema</a>`}`, "#home", true);
+  if (!letto) { const p = JSON.stringify([dirC(), msgC()]).replace(/"t":\d+/, ""); Promise.all([dirScarica(), msgScarica()]).then(() => { if (location.hash === "#direttivo" && (!C.length || JSON.stringify([dirC(), msgC()]).replace(/"t":\d+/, "") !== p)) { const y = window.scrollY; scrDirettivoC(true); window.scrollTo(0, y); } }); }
+}
+function scrMsgDir(nome, letto) {
+  const d = dirC(), c = ((d && d.componenti) || []).find(x => x.nome === nome), qui = "#direttivo-msg/" + encodeURIComponent(nome), sono = () => location.hash === qui || decodeURIComponent(location.hash) === "#direttivo-msg/" + nome;
+  if (!tesOk().length) { location.replace("#direttivo"); return; }
+  const S = msgC().filter(m => m.per === nome), L = tesOk(), m0 = S[0];
+  if (!c && !m0) { pagina(`${testata("Messaggio", "Consiglio Direttivo", "#direttivo")}<p class="phint">${letto ? "Componente non trovato: torna all'elenco." : "Carico…"}</p>`, "#home", true); if (!letto) Promise.all([dirScarica(), msgScarica()]).then(() => { if (sono()) scrMsgDir(nome, true); }); return; }
+  pagina(`${testata(nome, c ? c.ruolo || "Componente" : "Non fa più parte del Direttivo", "#direttivo")}
+    ${S.map(m => `${S.length > 1 ? `<p class="atv-k">${esc(tt(L.find(t => t.codice === m.con) || L[0]).tit)}</p>` : ""}<div class="msg-f">${m.scambi.map(x => `<div class="msg-b ${x.da === "c" ? "io" : ""}"><p>${esc(x.x)}</p><small>${x.da === "c" ? "Tu" : esc(nome)} · ${esc(x.t)}</small></div>`).join("")}${(m.scambi[m.scambi.length - 1] || {}).da === "c" ? `<small class="msg-v">${m.letto ? "Letto" : "Inviato"}</small>` : ""}</div>`).join("")}
+    ${c ? `${L.length > 1 ? `<div class="f"><label for="ms-t">Con quale tessera</label><select class="in" id="ms-t">${L.map(t => `<option value="${esc(t.codice)}" ${m0 && m0.con === t.codice ? "selected" : ""}>${esc(tt(t).tit)} · ${esc(t.codice)}</option>`).join("")}</select></div>` : ""}
+    <div class="f"><label for="ms-x">Il tuo messaggio</label><textarea class="in" id="ms-x" rows="5" maxlength="1000"></textarea></div><p class="perr" id="ms-e" role="alert" hidden></p>
+    <button type="button" class="pbt pb" id="ms-ok">Invia il messaggio</button>
+    ${nota("Nell'app lo vede solo " + esc(nome) + ", con il nome della tua tessera; resta nell'archivio del Comitato finché non viene eliminato. La risposta arriva in questa pagina. Non scrivere dati sulla salute o altri dati delicati. In caso di pericolo chiama il 112.")}
+    ${c.telefono ? `<a class="pbt ps" href="tel:${esc(telP(c.telefono))}">${ic("tel")} Chiama ${esc(c.telefono)}</a>` : ""}<a class="pbt ps" href="${esc(mailD(c))}">${ic("mail")} ${c.email ? "Scrivi un'e-mail" : "Scrivi un'e-mail al Comitato"}</a>` : ""}`, "#home", true);
+  const b = $("#ms-ok"); if (b) b.onclick = async () => {
+    const x = $("#ms-x").value.trim(), er = $("#ms-e"); er.hidden = true; if (x.length < 2) { er.textContent = "Scrivi il messaggio."; er.hidden = false; $("#ms-x").focus(); return; }
+    b.disabled = true; b.textContent = "Invio…"; const con = L.length > 1 ? $("#ms-t").value : L[0].codice;
+    try { const r = await pubblica("msg_citt_invia", { codice: con, per: nome, testo: x }); ls.set("msgDir", [Object.assign(r.conversazione, { con }), ...msgC().filter(y => y.id !== r.conversazione.id)]); toast("Messaggio inviato a " + nome + "."); if (sono()) scrMsgDir(nome, true); }
+    catch (e) { b.disabled = false; b.textContent = "Invia il messaggio"; er.textContent = e.rete ? "Senza rete il messaggio non parte: riprova quando sei connesso." : e.message; er.hidden = false; } };
+  const nuovi = S.filter(m => m.nuovi); if (nuovi.length) (async () => { for (const m of nuovi) await msgScarica(m.id, m.scambi.length); })();
+  else if (!letto) { const p = JSON.stringify(S); msgScarica().then(() => { if (sono() && !($("#ms-x") || {}).value && JSON.stringify(msgC().filter(m => m.per === nome)) !== p) scrMsgDir(nome, true); }); }
 }
 const VUOLE = "Iscriviti come volontario per partecipare o proporre attività nel quartiere";
 function parteVolontario() {
@@ -1617,10 +1664,9 @@ function scrAttivita() {
       ${T.length ? "" : `<p class="phint" id="atv-n">${c.t ? "Per ora non ci sono Tavoli attivi." : c.rete === false ? "Tavoli non disponibili: controlla la connessione e riprova." : "Carico i Tavoli…"}</p>`}
       ${parteDirettivo()}
       ${L.length ? "" : porteTavoli()}`, "#home", true);
-    legaDirettivo();
   };
   const c0 = tavC(); disegna(c0);
-  Promise.all([tavoliScarica(), sonoVolontario() ? volScarica(false) : null, dirScarica()]).then(([c]) => { if (/^#attivita/.test(location.hash) && !$("#ov")) { const y = window.scrollY; disegna(c); window.scrollTo(0, y); } });
+  Promise.all([tavoliScarica(), sonoVolontario() ? volScarica(false) : null, dirScarica(), msgScarica()]).then(([c]) => { if (/^#attivita/.test(location.hash) && !$("#ov")) { const y = window.scrollY; disegna(c); window.scrollTo(0, y); } });
 }
 /* ---------- 1.10 appunti inoltrati al Tavolo: li legge solo chi vi partecipa (azione «tavolo_appunto») ---------- */
 const oggiT = () => { const d = new Date(); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); };
@@ -1732,6 +1778,8 @@ function route() {
   else if (a === "volontari" && !PORT) scrVolontari(b === "benvenuto");
   else if (!PORT && (a === "attivita" || a === "tavoli")) scrAttivita();
   else if (!PORT && a === "tavolo") scrTavoloC(decodeURIComponent(b || ""));
+  else if (!PORT && a === "direttivo") scrDirettivoC();
+  else if (!PORT && a === "direttivo-msg") scrMsgDir(decodeURIComponent(b || ""));
   else if (!PORT && a === "esterno") scrEsterno(b);
   else scrHome();
 }
