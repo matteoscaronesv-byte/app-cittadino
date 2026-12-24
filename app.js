@@ -13,7 +13,7 @@ const GSR = () => !!(window.google && google.script && google.script.run);
 const HS = "https:" + "/" + "/";
 const LOGO = window.APP_LOGO || "logo.png";
 const CFG = window.APP_CITTADINO || {};
-const VERSIONE = "1.10";
+const VERSIONE = "1.11";
 const LS = SPER ? "ctcitsp_" : "ctcit_";             // memorie separate: le due app possono stare sullo stesso indirizzo GitHub
 const EMAIL = "quartierelavagnolacomitato@gmail.com";
 const ZONE = ["Lavagnola", "Valle Lavanestro (Montemoro, Maschio)", "Valle Letimbro (San Bernardo in Valle, Santuario, Cimavalle)",
@@ -368,7 +368,7 @@ function scrHome() {
       ${PORT ? `<a class="mc c-red" href="#allerta"><span class="ic">${ic("meteo")}</span><span><b>Allerta meteo</b><small>Livelli ARPAL, Letimbro e pioggia</small></span></a>` : casellaTessera()}
     </div></section>
     ${tesVol() ? "" : volHomeHtml()}
-    ${PORT || tessere().some(attiva) ? "" : `<a class="att-home" id="att-home" href="#attivita"><span class="ic">${ic("tavoli")}</span><span style="flex:1"><b>Attività del Comitato</b><small>Volontari e Tavoli tematici: scopri come partecipare</small></span>${ic("next")}</a>`}
+    ${PORT || tessere().some(attiva) ? "" : `<a class="att-home" id="att-home" href="#attivita"><span class="ic lgo"><img src="logo-tavoli.png" alt=""></span><span style="flex:1"><b>Attività del Comitato</b><small>Volontari e Tavoli tematici: scopri come partecipare</small></span>${ic("next")}</a>`}
     ${sportelloHtml()}
     <p class="hint" style="text-align:center">App Cittadino${SPER ? " Sperimentale" : ""} ${VERSIONE} · <a href="#profilo">Informativa e contatti</a></p>
   </div>${nav("#home")}</main>`;
@@ -833,7 +833,7 @@ function volQuando(t) {
    senza tessera porta al Profilo per aggiungerla; 1.8: con almeno una tessera diventa «Attività Comitato» (volontari e Tavoli tematici) */
 function casellaTessera() {
   const l = tessere().filter(attiva), n = tesVol() ? volNuovi() : 0;
-  return l.length ? `<a class="mc c-att" href="#attivita" id="mc-att"><span class="ic">${ic("tavoli")}${n ? `<i class="dot" aria-label="${n} novità"></i>` : ""}</span><span><b>Attività Comitato</b><small>Volontari e Tavoli tematici</small></span></a>`
+  return l.length ? `<a class="mc c-att" href="#attivita" id="mc-att"><span class="ic lgo"><img src="logo-tavoli.png" alt="">${n ? `<i class="dot" aria-label="${n} novità"></i>` : ""}</span><span><b>Attività Comitato</b><small>Volontari e Tavoli tematici</small></span></a>`
     : `<a class="mc c-tes" href="#profilo/tessere" id="mc-tes"><span class="ic">${ic("tessera")}</span><span><b>Aggiungi la tessera</b><small>Aderenti, volontari, esterni: scrivi il codice</small></span></a>`;
 }
 const tesVol = () => PORT ? null : tessere().find(t => t.tipo === "volontario" && t.stato === "Attiva");
@@ -1554,7 +1554,7 @@ async function tavoliScarica() {
 }
 /* senza tessera i nomi non si mostrano mai, nemmeno se restano nella copia sul telefono */
 const tavoliVista = (c) => (c.tavoli || []).map(v => tesOk().length ? v : { id: v.id, nome: v.nome, materia: v.materia, obiettivi: v.obiettivi, logo: v.logo, dal: v.dal });
-const tavLogo = (v, g) => /^data:image\/(png|jpeg|webp);base64,/.test(v.logo || "") ? `<img class="tvp-l${g ? " g" : ""}" src="${esc(v.logo)}" alt="">` : `<span class="tvp-l${g ? " g" : ""}">${esc(String(v.nome || "T").slice(0, 1).toUpperCase())}</span>`;
+const tavLogo = (v, g) => `<img class="tvp-l${g ? " g" : ""}" src="${/^data:image\/(png|jpeg|webp);base64,/.test(v.logo || "") ? esc(v.logo) : "logo-tavoli.png"}" alt="">`;      // 1.11 senza logo proprio: quello dei Tavoli tematici
 const quandoR = (r) => { const g = new Date(r.data + "T12:00").toLocaleDateString("it-IT", { weekday: "long", day: "numeric", month: "long" }); return g.charAt(0).toUpperCase() + g.slice(1) + (r.ora ? ", ore " + r.ora : ""); };
 /* 1.9 nell'elenco solo titolo e sottotitolo: referenti, riunioni e stato della richiesta si leggono aprendo il Tavolo */
 const tavCard = (v) => `<a class="tvp" href="#tavolo/${encodeURIComponent(v.id)}">${tavLogo(v)}<span class="tvp-t"><b>${esc(v.nome)}</b>${v.materia ? `<small>${esc(v.materia)}</small>` : ""}</span>${ic("next", "prch")}</a>`;
@@ -1570,7 +1570,7 @@ const zonaDue = (x) => { const m = String(x).match(/^([^(–]+?)\s*(?:\(([^)]*)\
 const telP = (t) => String(t || "").replace(/[^\d+]/g, "");
 let DZ = [];
 function parteDirettivo() {
-  const testa = (p) => `<section class="atv dirz" id="atv-dir"><div class="atv-h"><span class="atv-i">${ic("user")}</span><div><h2>Consiglio Direttivo</h2><p>${p}</p></div></div></section>`;
+  const testa = (p) => `<section class="atv dirz" id="atv-dir"><div class="atv-h"><img class="atv-lg" src="logo-direttivo.png" alt=""><div><h2>Consiglio Direttivo</h2><p>${p}</p></div></div></section>`;
   if (!tesOk().length) return testa("Con una tessera del Comitato vedi chi è il referente della tua zona e come contattarlo.") + (EMAIL ? righe([{ h: "mailto:" + EMAIL, i: "mail", t: "Scrivi al Comitato", s: EMAIL }]) : "");
   const d = dirC(), C = (d && d.componenti) || [];
   if (!C.length) return testa("I referenti delle zone e i loro contatti") + `<p class="phint">${navigator.onLine === false ? "Referenti non disponibili: controlla la connessione e riprova." : d ? "I referenti non sono ancora indicati." : "Carico i referenti…"}</p>`;
@@ -1611,7 +1611,7 @@ function scrAttivita() {
     pagina(`${testata("Attività Comitato", "Volontari, Tavoli tematici e Direttivo", "#home")}
       ${L.length ? `<div class="atv-ts">${L.map(t => `<a href="#tessera-qr/${tessere().indexOf(t)}"><i style="background:${tt(t).sw}"></i><span><b>${esc(tt(t).tit)}</b><small>${esc(t.codice)}</small></span><em>QR</em></a>`).join("")}</div>` : ""}
       ${parteVolontario()}
-      <section class="atv tav" id="atv-tav"><div class="atv-h"><span class="atv-i">${ic("tavoli")}</span><div><h2>Tavoli Tematici</h2><p>Gruppi di lavoro che studiano un tema e preparano proposte per il Direttivo</p></div></div></section>
+      <section class="atv tav" id="atv-tav"><div class="atv-h"><img class="atv-lg" src="logo-tavoli.png" alt=""><div><h2>Tavoli Tematici</h2><p>Gruppi di lavoro che studiano un tema e preparano proposte per il Direttivo</p></div></div></section>
       ${miei.length ? `<p class="atv-k">I tuoi Tavoli</p><div class="tvps">${miei.map(tavCard).join("")}</div>` : ""}
       ${altri.length ? `${miei.length ? `<p class="atv-k">Altri Tavoli</p>` : ""}<div class="tvps">${altri.map(tavCard).join("")}</div>` : ""}
       ${T.length ? "" : `<p class="phint" id="atv-n">${c.t ? "Per ora non ci sono Tavoli attivi." : c.rete === false ? "Tavoli non disponibili: controlla la connessione e riprova." : "Carico i Tavoli…"}</p>`}
