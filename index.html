@@ -189,7 +189,7 @@ textarea.in{min-height:120px;resize:vertical;line-height:1.45}
 .alb{display:flex;align-items:center;gap:10px;padding:16px;border-radius:14px;color:#fff;text-decoration:none;background:#5b6975}
 .alb.lv-verde{background:var(--v)}.alb.lv-giallo{background:var(--g);color:var(--gtxt)}.alb.lv-arancione{background:var(--a)}.alb.lv-rosso{background:var(--r)}
 .alb .z{font-size:11px;font-weight:800;letter-spacing:.06em;opacity:.9}.alb .l{font-size:24px;font-weight:800;line-height:1.15}.alb .m{font-size:13px;margin-top:4px;line-height:1.4}
-.alb .bd{margin-left:auto;font-size:11px;font-weight:800;text-transform:uppercase;padding:5px 10px;border-radius:999px;background:rgba(255,255,255,.3);white-space:nowrap}
+.alb .bd{margin-left:auto;font-size:11px;font-weight:800;text-transform:uppercase;padding:5px 10px;border-radius:999px;background:rgba(0,0,0,.28);white-space:nowrap}.alb.lv-giallo .bd{background:rgba(255,255,255,.45)}.alb.lv-verde{background:#0b7a35}
 .ore{display:grid;grid-template-columns:repeat(24,1fr);gap:1px;height:20px;border-radius:5px;overflow:hidden}.ore i{background:#e3e8ec}.ore i.adesso{outline:2px solid var(--text);outline-offset:-2px}
 .ore i.lv-verde{background:var(--v)}.ore i.lv-giallo{background:var(--g)}.ore i.lv-arancione{background:var(--a)}.ore i.lv-rosso{background:var(--r)}
 .scala{display:flex;justify-content:space-between;font-size:10px;color:var(--muted)}
@@ -561,6 +561,8 @@ body.proto{background:#F6F7F9}
 .msg-f{display:flex;flex-direction:column;gap:10px}.msg-b{align-self:flex-start;max-width:min(85%,560px);background:#fff;border-radius:16px 16px 16px 4px;padding:11px 14px}.msg-b.io{align-self:flex-end;background:#DDE5FD;border-radius:16px 16px 4px 16px}.msg-b p{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;font-size:15.5px;line-height:1.45}.msg-b small{display:block;margin-top:4px;color:#5B6170;font-size:12.5px}.msg-v{align-self:flex-end;color:#5B6170;font-size:12.5px;margin-top:-6px}
 .ppl.b{background:#EEF2FF;color:#254EDB}
 .tvp-t .un{max-width:100%}
+/* 1.14 verifica: aree da toccare più alte e contrasto */
+@media(max-width:699px){.dcc-r .ppl.b{min-height:32px;padding:6px 12px;font-size:12.5px;box-sizing:border-box}}.pqf-x{min-height:44px;display:inline-flex;align-items:center}
 </style>
 </head>
 <body>

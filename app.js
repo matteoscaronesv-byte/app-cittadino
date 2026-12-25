@@ -13,7 +13,7 @@ const GSR = () => !!(window.google && google.script && google.script.run);
 const HS = "https:" + "/" + "/";
 const LOGO = window.APP_LOGO || "logo.png";
 const CFG = window.APP_CITTADINO || {};
-const VERSIONE = "1.13";
+const VERSIONE = "1.14";
 const LS = SPER ? "ctcitsp_" : "ctcit_";             // memorie separate: le due app possono stare sullo stesso indirizzo GitHub
 const EMAIL = "quartierelavagnolacomitato@gmail.com";
 const ZONE = ["Lavagnola", "Valle Lavanestro (Montemoro, Maschio)", "Valle Letimbro (San Bernardo in Valle, Santuario, Cimavalle)",
@@ -619,7 +619,7 @@ function firma() {
 /* invio all'archivio: stessa azione e stesso formato del Portale */
 let inviando = false;
 async function invia(F) {
-  if (inviando) return;
+  if (inviando || !st) return;
   if (!API && !GSR()) { nonInviata("Indirizzo dell'archivio non configurato."); return; }
   if (navigator.onLine === false) { nonInviata("Il telefono non è connesso a internet."); return; }
   const values = { ...st.values, data_firma: oggi() };
@@ -630,9 +630,10 @@ async function invia(F) {
     sigs: st.sigs.firma ? { firma: st.sigs.firma } : {},
     atts: st.atts.map(a => ({ kind: a.kind, name: a.name, mime: a.mime, title: a.title, desc: a.desc, b64: a.kind === "image" ? a.data.split(",")[1] : a.b64 })),
   };
+  inviando = true; const b = $("#avanti"); if (b) { b.disabled = true; b.textContent = "Invio in corso…"; }          // 1.14 subito: un secondo tocco non deve partire
   if (payload.elapsed < 4500) await new Promise(r => setTimeout(r, 4500 - payload.elapsed));
+  if (!st) { inviando = false; return; }
   payload.elapsed = Date.now() - st.t0;
-  inviando = true; const b = $("#avanti"); if (b) { b.disabled = true; b.textContent = "Invio in corso…"; }
   try {
     let r;
     if (GSR()) r = await new Promise((ok, ko) => google.script.run.withSuccessHandler(ok).withFailureHandler(e => ko(new Error((e && e.message) || "Archivio non raggiungibile."))).inviaModulo(payload));
@@ -656,7 +657,7 @@ async function invia(F) {
 }
 function nonInviata(motivo) {
   modale(`<h2 style="color:var(--warning)">Non inviata</h2><p>Il Comitato <b>non ha ricevuto</b> il modulo: nessun numero è stato assegnato. ${esc(motivo || "")}</p>
-    <p>I dati restano salvati su questo telefono. Riprova quando c'è la connessione.</p>
+    <p>I dati restano salvati su questo telefono.${/connession|connesso|tempo\.$|fetch|network/i.test(motivo || "") ? " Riprova quando c'è la connessione." : ""}</p>
     <p style="color:var(--danger)"><b>Se ci sono persone in pericolo chiama il 112</b> (funziona anche senza internet).</p>
     <button type="button" class="btn p" id="rp">Riprova l'invio</button><button type="button" class="btn s" id="cl">Chiudi</button>`);
   $("#rp").onclick = () => { chiudiModale(); const F = st && FORMS[st.tipo]; if (F) invia(F); };
@@ -990,7 +991,7 @@ function scrAvvisi() {
   carica(true);
   // allerta in corso (dati AllertaLiguria già usati dalla striscia della Home)
   allertaDati().then(d => { const lv = (d.zone.B || {}).livello, b = $("#avv-al"); if (!b || !lv || lv === "verde") return;
-    b.innerHTML = `<a class="avv al" href="#allerta"><span class="ic" style="background:#fdf1e3;color:#ea580c">${ic("meteo")}</span><div><small style="color:#ea580c">ALLERTA METEO · ZONA B</small><b>${esc(riassunto(d.zone.B).titolo)}</b><p>${esc([riassunto(d.zone.B).periodo, d.emissione ? "messaggio del " + emIt(d.emissione) : ""].filter(Boolean).join(" · "))}. Livelli, Letimbro e pioggia nella sezione Allerta. Fa fede AllertaLiguria.</p></div></a>`; }).catch(() => { });
+    b.innerHTML = `<a class="avv al" href="#allerta"><span class="ic" style="background:#fdf1e3;color:#ea580c">${ic("meteo")}</span><div><small style="color:#B4430A">ALLERTA METEO · ZONA B</small><b>${esc(riassunto(d.zone.B).titolo)}</b><p>${esc([riassunto(d.zone.B).periodo, d.emissione ? "messaggio del " + emIt(d.emissione) : ""].filter(Boolean).join(" · "))}. Livelli, Letimbro e pioggia nella sezione Allerta. Fa fede AllertaLiguria.</p></div></a>`; }).catch(() => { });
 }
 /* ---------------- allerta: ARPAL (zona B), Letimbro a Santuario, pioggia OMIRL ----------------
    2.8.1: l'allerta si legge prima dall'archivio del Comitato (?meteo=1: lettura unica ogni 5 minuti, ultimo dato buono se la
@@ -1002,7 +1003,7 @@ const ZN = { A: ["Ponente", "Imperiese e ponente savonese"], B: ["Savona-Genova"
 const LIV = { V: "verde", G: "giallo", A: "arancione", R: "rosso" }, PESO = { none: 0, verde: 1, giallo: 2, arancione: 3, rosso: 4 }, AGG = { verde: "verde", giallo: "gialla", arancione: "arancione", rosso: "rossa" };
 const FERMO_MIN = 60, AGG_MIN = 10;
 let cacheAl = null, cacheAlT = 0, cacheAlErr = null;
-const hm = (d) => { try { return new Date(d).toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit" }); } catch (e) { return ""; } };
+const hm = (d) => { try { const x = new Date(d), o = x.toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit" }); return x.toDateString() === new Date().toDateString() ? o : o + " del " + x.toLocaleDateString("it-IT", { day: "2-digit", month: "2-digit" }); } catch (e) { return ""; } };
 const durata = (ms) => { const m = Math.round(ms / 60000); return m < 90 ? m + " min" : Math.round(m / 60) + " h"; };
 function fT(url, ms, opt) { const ctl = new AbortController(), to = setTimeout(() => ctl.abort(), ms || 15000); return fetch(url, Object.assign({ cache: "no-store", signal: ctl.signal }, opt || {})).finally(() => clearTimeout(to)); }
 function oreDa(s) { return String(s || "").split("").slice(0, 24).map(c => LIV[c] || null); }
@@ -1054,7 +1055,8 @@ async function allertaDati(forza) {
   if (!forza && cacheAl && Date.now() - cacheAlT < AGG_MIN * 60000) return cacheAl;
   let d = null, err = null;
   try { const j = await meteoArchivio(); if (j && j.zone && Object.values(j.zone).some(z => z && z.livello)) d = normMeteo(j); else err = new Error((j && j.errore) || "archivio"); } catch (e) { err = e; }
-  if (!d || d.vecchio) { try { d = await meteoDiretto(); } catch (e) { if (!d) { cacheAlErr = e; throw err || e; } } }
+  if (!d) { try { d = await meteoDiretto(); } catch (e) { cacheAlErr = e; throw err || e; } }
+  else if (d.vecchio) meteoDiretto().then(n => { cacheAl = n; cacheAlT = Date.now(); dispatchEvent(new Event("allerta-nuova")); }).catch(() => { });          // 1.14 l'ultimo dato buono si vede subito; la lettura diretta arriva dopo
   cacheAl = d; cacheAlT = Date.now(); cacheAlErr = null; return d;
 }
 /* data «10/12/2026» → oggi / domani / il 12/12 */
@@ -1100,9 +1102,14 @@ function rigaFiume(s) {
 async function striscia() {
   const s = $("#strip"); if (!s) return;
   let d = null; try { d = await allertaDati(); } catch (e) { }
+  strisciaScrivi(d, undefined);                                    // 1.14 prima l'allerta, poi il torrente: una lettura lenta non blocca l'altra
   let f = null; try { f = (await fT(AL.fiumi + "/latest?b=centa", 15000).then(r => r.json())).stations.find(x => x.id === "SANTU"); } catch (e) { }
-  if (!$("#strip")) return;
-  const rf = rigaFiume(f), info = d && d.zone.B;
+  strisciaScrivi(cacheAl || d, f || null);
+}
+window.addEventListener("allerta-nuova", () => { if ($("#al-b")) caricaAllerta(); else if ($("#strip")) striscia(); });
+function strisciaScrivi(d, f) {
+  const s = $("#strip"); if (!s) return;
+  const rf = f === undefined ? { t: "Torrente: lettura in corso…", fermo: false } : rigaFiume(f), info = d && d.zone.B;
   let cls, h, sub;
   if (!d || !info || !info.livello) {
     cls = "lv-nd"; h = "ALLERTA: DATO NON DISPONIBILE";
@@ -1316,7 +1323,7 @@ const nota = (t, tono) => `<div class="pno${tono ? " " + tono : ""}">${t}</div>`
 /* righe: { h: href | b: id pulsante, i: icona, bg/col: colori dell'icona, t, s, rosso, chev } */
 function righe(L) {
   return `<div class="prc">${L.map(r => {
-    const tag = r.h ? `a href="${r.h}"` : `button type="button" id="${r.b}"`, fine = r.h ? "a" : "button";
+    const tag = r.h ? `a href="${r.h}"` : r.b ? `button type="button" id="${r.b}"` : `div style="cursor:default"`, fine = r.h ? "a" : r.b ? "button" : "div";
     return `<${tag} class="prr"><span class="pri" style="${r.sw ? "background:none;" : r.bg ? "background:" + r.bg + ";" : ""}${r.col ? "color:" + r.col : ""}">${r.sw ? `<i style="background:${r.sw}"></i>` : ic(r.i)}</span><span class="prt"><b${r.rosso ? ' class="ro"' : ""}>${esc(r.t)}</b>${r.s ? `<small>${esc(r.s)}</small>` : ""}</span>${r.pill || ""}${r.chev === false ? "" : ic("next", "prch")}</${fine}>`;
   }).join("")}</div>`;
 }
@@ -1392,7 +1399,7 @@ function scrTessere() {
       <div class="pvu tr"><span class="rs">${ic("adesione")}</span><b>Non hai ancora una tessera</b><p>La tessera del Comitato vive in questa app e funziona anche senza rete.</p></div>
       <a class="pbt pb" href="#tessera-aggiungi">Scrivi il codice</a>
       ${sez("Dove trovo il codice di attivazione?")}
-      ${righe([{ i: "doc", bg: "#F6F7F9", col: "#101623", t: "Sulla ricevuta di adesione", s: "Consegnata allo sportello o arrivata via e-mail", chev: false, b: "x1" }, { i: "volontari", bg: "#F6F7F9", col: "#101623", t: "Volontari dell'Albo", s: "Codice di attivazione nella conferma di iscrizione all'Albo", chev: false, b: "x2" }])}`, "#tessere");
+      ${righe([{ i: "doc", bg: "#F6F7F9", col: "#101623", t: "Sulla ricevuta di adesione", s: "Consegnata allo sportello o arrivata via e-mail", chev: false }, { i: "volontari", bg: "#F6F7F9", col: "#101623", t: "Volontari dell'Albo", s: "Codice di attivazione nella conferma di iscrizione all'Albo", chev: false }])}`, "#tessere");
     return;
   }
   pagina(`${testata("Le mie tessere", "Tessere", TES_BACK)}
