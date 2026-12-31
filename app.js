@@ -13,7 +13,7 @@ const GSR = () => !!(window.google && google.script && google.script.run);
 const HS = "https:" + "/" + "/";
 const LOGO = window.APP_LOGO || "logo.png";
 const CFG = window.APP_CITTADINO || {};
-const VERSIONE = "1.20.0";
+const VERSIONE = "1.21.0";
 const LS = SPER ? "ctcitsp_" : "ctcit_";             // memorie separate: le due app possono stare sullo stesso indirizzo GitHub
 const EMAIL = "quartierelavagnolacomitato@gmail.com";
 const ZONE = ["Lavagnola", "Valle Lavanestro (Montemoro, Maschio)", "Valle Letimbro (San Bernardo in Valle, Santuario, Cimavalle)",
@@ -368,6 +368,7 @@ function scrHome() {
       ${ORDINE.map(k => { const F = FORMS[k]; return `<a class="mc ${F.col}" href="#modulo/${k}"><span class="ic">${ic(F.ic)}</span><span><b>${esc(F.tit)}</b><small>${esc(F.sub)}</small></span></a>`; }).join("")}
       ${PORT ? `<a class="mc c-red" href="#allerta"><span class="ic">${ic("meteo")}</span><span><b>Allerta meteo</b><small>Livelli ARPAL, Letimbro e pioggia</small></span></a>` : casellaTessera()}
     </div></section>
+    ${!PORT && spzTes() ? `<a class="spz-cta" id="spz-cta" href="#spazio">${ic("tavoli")}<span><b>Area di lavoro</b><small>Tavoli, progetti, appunti, riunioni e resoconti</small></span>${ic("next")}</a>` : ""}
     ${tesVol() ? "" : volHomeHtml()}
     ${PORT || tessere().some(attiva) ? "" : `<a class="att-home" id="att-home" href="#attivita"><span class="ic lgo"><img src="logo-comitato.png" alt=""></span><span style="flex:1"><b>Attività del Comitato</b><small>Volontari e Tavoli tematici: scopri come partecipare</small></span>${ic("next")}</a>`}
     ${sportelloHtml()}
@@ -848,7 +849,7 @@ function volHomeHtml() {
 }
 function volCard(a) {
   const t = a.att || {}, d = t.data ? new Date(t.data + "T12:00") : null;
-  const righe = [["Quando", t.data ? volQuando(t) : ""], ["Ritrovo", t.ritrovo], ["Cosa portare", t.portare], [(t.referenti && t.referenti.length > 1) || / e /.test(t.referente || "") ? "Referenti" : "Referente", t.referente], ["Servono", +t.posti ? t.posti + " volontari" : ""]].filter(x => x[1]);
+  const righe = [["Quando", t.data ? volQuando(t) : ""], ["Ritrovo", t.ritrovo], ["Cosa portare", t.portare], [(t.referenti && t.referenti.length > 1) || / e /.test(t.referente || "") ? "Referenti" : "Referente", t.referente], ["Servono", +t.posti ? t.posti + " volontari" : ""], ["Patto", t.patto ? "Patto di collaborazione «" + t.pattoTitolo + "»" : ""]].filter(x => x[1]);
   return `<article class="vol-c${a.evidenza ? " ev" : ""}">
     ${d ? `<div class="vol-d" aria-hidden="true"><small>${d.toLocaleDateString("it-IT", { weekday: "short" }).replace(".", "").toUpperCase()}</small><b>${d.getDate()}</b><small>${d.toLocaleDateString("it-IT", { month: "short" }).replace(".", "").toUpperCase()}</small></div>` : `<span class="ic vol-i">${ic("avvisi")}</span>`}
     <div class="vol-b"><small>${esc((t.ambito || a.tipo || "Volontari").toUpperCase())}${a.evidenza ? " · IN EVIDENZA" : ""}</small><b>${esc(a.titolo)}</b>
@@ -1424,9 +1425,10 @@ function scrTessera(i) {
     ${dati([["Intestataria/o", t.nome], ["Tipo", est ? "Partecipante esterno ai Tavoli tematici" : vol ? "Albo dei Volontari" : "Aderente al Comitato"], ["Zona", t.zona], ["Ente o competenza", est ? t.ruolo : ""], [est ? "Ai Tavoli dal" : vol ? "Nell'Albo dal" : "Aderente dal", dIt(t.dal)], ["Stato", stato, true], ["Validità", ok ? (est ? "Finché partecipi ai Tavoli" : vol ? "Finché resti nell'Albo" : "Finché resti iscritta/o") : "Tessera non più valida"]])}
     ${t.stato === "Cancellazione richiesta" ? nota("Hai chiesto la cancellazione: il Segretario la registra e ti scrive. Fino ad allora la tessera resta valida.", "am") : nota(est ? "Vale solo per i Tavoli tematici, con funzione consultiva: non dà diritto di voto." : vol ? "Non dà diritto di voto. I minorenni partecipano alle attività con un adulto di riferimento." : "Con questa tessera partecipi e voti in assemblea e nelle consultazioni degli aderenti.")}
     ${sez("Azioni")}
-    ${t.stato === "Attiva" ? righe([{ h: "#attivita", i: "tavoli", t: "Attività Comitato", s: est ? "I tuoi Tavoli tematici e le riunioni" : "Volontari e Tavoli tematici" }, vol ? { h: "#volontari", i: "cal", t: "Attività e comunicazioni", s: "Gli avvisi del Comitato per i volontari" } : null, vol ? { h: "#modulo/albo", i: "volontari", bg: "#F6F7F9", col: "#101623", t: "Cambia le mie disponibilità", s: "Ambiti, giorni e zona" } : null,
+    ${t.stato === "Attiva" ? righe([est ? { h: "#spazio", i: "list", t: "Area di lavoro", s: "Tavoli, progetti, appunti, riunioni e resoconti" } : null, est ? { b: "t-pc", i: "share", bg: "#F1ECF7", col: "#4B2E6B", t: "Usa anche il computer", s: "Crea il codice per aprire la stessa tessera sul computer" } : null, { h: "#attivita", i: "tavoli", t: "Attività Comitato", s: est ? "I tuoi Tavoli tematici e le riunioni" : "Volontari e Tavoli tematici" }, vol ? { h: "#volontari", i: "cal", t: "Attività e comunicazioni", s: "Gli avvisi del Comitato per i volontari" } : null, vol ? { h: "#modulo/albo", i: "volontari", bg: "#F6F7F9", col: "#101623", t: "Cambia le mie disponibilità", s: "Ambiti, giorni e zona" } : null,
         { h: "#lascia/" + i, i: "close", bg: "#FEF2F2", col: "#C0262D", rosso: true, t: est ? "Esci dai Tavoli tematici" : vol ? "Cancella l'iscrizione all'Albo" : "Cancella la mia adesione", s: vol || est ? "In ogni momento, con effetto immediato" : "Recesso dal Comitato, in ogni momento" }].filter(Boolean))
       : righe([{ b: "t-tog", i: "close", bg: "#F6F7F9", col: "#101623", t: "Togli la tessera da questo telefono", s: "Resta nell'archivio del Comitato" }])}`, "#tessere", true);
+  const pc = $("#t-pc"); if (pc) pc.onclick = spzComputer;
   const tg = $("#t-tog"); if (tg) tg.onclick = () => { salvaTessere(l.filter((_, j) => j !== +i)); location.hash = "#tessere"; };
   if (navigator.onLine) pubblica("tessera_stato", { codice: t.codice }).then(r => { if (r.tessera.stato !== t.stato) { Object.assign(t, r.tessera); salvaTessere(l); if (location.hash === "#tessera/" + i) scrTessera(i); } }).catch(() => { });
 }
@@ -2166,7 +2168,7 @@ const PROGETTI = (function () {
   const DOPO = ["sic_ass", "sic_ass_estremi", "sic_elenco", "sic_info", "prossimo_aggiornamento"];
   const h = (tag, a, ...k) => { const e = document.createElement(tag); for (const [n, v] of Object.entries(a || {})) { if (v == null || v === false) continue; if (n.startsWith("on")) e[n] = v; else if (n === "class") e.className = v; else e.setAttribute(n, v === true ? "" : v); }
     k.flat(Infinity).forEach(x => { if (x != null && x !== false && x !== "") e.append(x.nodeType ? x : document.createTextNode(String(x))); }); return e; };
-  const IC = { fase: '<circle cx="12" cy="12" r="8" stroke-dasharray="3 3"/><circle cx="12" cy="12" r="3"/>', user: '<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/>', luogo: '<path d="M12 21s-7-6-7-11a7 7 0 0 1 14 0c0 5-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/>', data: '<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M8 3v4M16 3v4"/>', ok: '<path d="m5 12 4.5 4.5L19 7"/>', dir: '<path d="M4 20h16M5 20V9l7-5 7 5v11M9 20v-6h6v6"/>', pag: '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/>',
+  const IC = { fase: '<circle cx="12" cy="12" r="8" stroke-dasharray="3 3"/><circle cx="12" cy="12" r="3"/>', persone: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.5 3-5.5 6.5-5.5s6.5 2 6.5 5.5"/><path d="M16 4.8a3.5 3.5 0 0 1 0 6.4M18 14.9c2.2.7 3.5 2.5 3.5 5.1"/>', user: '<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/>', luogo: '<path d="M12 21s-7-6-7-11a7 7 0 0 1 14 0c0 5-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/>', data: '<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M8 3v4M16 3v4"/>', ok: '<path d="m5 12 4.5 4.5L19 7"/>', dir: '<path d="M4 20h16M5 20V9l7-5 7 5v11M9 20v-6h6v6"/>', pag: '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/>',
     board: '<rect x="4" y="4" width="4.5" height="16" rx="1"/><rect x="10" y="4" width="4.5" height="11" rx="1"/><rect x="16" y="4" width="4" height="7" rx="1"/>', lista: '<path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1"/><circle cx="4.5" cy="12" r="1"/><circle cx="4.5" cy="18" r="1"/>', back: '<path d="m15 6-6 6 6 6"/>', next: '<path d="m9 6 6 6-6 6"/>', piu: '<path d="M12 5v14M5 12h14"/>', x: '<path d="M6 6l12 12M18 6 6 18"/>', foto: '<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="8.5" cy="10" r="1.5"/><path d="m4 17 5-4 4 3 3-2 4 3"/>', penna: '<path d="M4 20h4L19 9l-4-4L4 16z"/>', idea: '<path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-4 10.5c.8.8 1 1.5 1 2.5h6c0-1 .2-1.700 1-2.500A6 6 0 0 0 12 3z"/>', file: '<path d="M20 11.500 12 19.500a5 5 0 0 1-7-7l8-8a3.500 3.500 0 0 1 5 5l-8 8a2 2 0 0 1-3-3l7-7"/>' };
   const ic = (n, s) => { const e = document.createElement("span"); e.className = "prj-i"; e.setAttribute("aria-hidden", "true"); e.innerHTML = `<svg viewBox="0 0 24 24" width="${s || 17}" height="${s || 17}" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${IC[n] || ""}</svg>`; return e; };
   const MESI = ["gennaio", "febbraio", "marzo", "aprile", "maggio", "giugno", "luglio", "agosto", "settembre", "ottobre", "novembre", "dicembre"];
@@ -2289,7 +2291,8 @@ const PROGETTI = (function () {
         h("div", { class: "prj-ps" },
           prop("fase", "Fase", idx < 0 ? fase(p.fase) : h("ol", { class: "prj-pf", "aria-label": "Percorso del progetto" }, FASI.map((f, i) => h("li", { class: i < idx ? "ok" : i === idx ? "qui" : "", "aria-current": i === idx ? "step" : null }, i === idx ? fase(f) : [i < idx ? ic("ok", 14) : null, f]))), idx < 0 ? null : h("small", { class: "prj-di" }, (idx + 1) + " di 5")),
           prop("user", "Responsabile", p.resp ? chi(p.resp) : h("em", { class: "prj-ro" }, "Da scegliere"), p.vice ? [h("span", { class: "prj-m" }, "con"), chi(p.vice)] : null, pu.nomina && !chiuso ? btn(p.resp ? "Cambia" : "Scegli", "q", nomina, { id: "prj-resp" }) : null),
-          p.autore ? prop("idea", "Proposto da", p.autore) : null, p.scrivono && !chiuso ? prop("penna", "Scrivono", h("span", { class: "prj-sv" }, p.scrivono.length ? p.scrivono.map((x, i) => [i ? ", " : "", x.nome, x.come === "Delega" ? h("small", {}, " (delega)") : ""]) : h("em", { class: "prj-ro" }, "Il Tavolo non ha un Referente")), pu.rel ? btn("Delega", "q", delega, { id: "prj-delega" }) : null) : null, prop("luogo", "Dove", [val(p.valori.luogo), p.zona].filter(Boolean).join(" · ") || "—"),
+          p.autore ? prop("idea", "Proposto da", p.autore) : null, p.scrivono && !chiuso ? prop("penna", "Scrivono", h("span", { class: "prj-sv" }, p.scrivono.length ? p.scrivono.map((x, i) => [i ? ", " : "", x.nome, x.come === "Delega" ? h("small", {}, " (delega)") : ""]) : h("em", { class: "prj-ro" }, "Il Tavolo non ha un Referente")), (pu.delega === undefined ? pu.rel : pu.delega) ? btn("Scegli chi scrive", "q", delega, { id: "prj-delega" }) : null) : null,
+          p.ospiti && (p.ospiti.length || pu.gestisci && !chiuso) ? prop("persone", "Esterni", h("span", { class: "prj-sv" }, p.ospiti.length ? p.ospiti.map((x, i) => [i ? ", " : "", x.nome, x.tipo === "Associazione" ? h("small", {}, " (associazione)") : ""]) : h("em", { class: "prj-ro" }, "Nessuno invitato solo qui")), pu.gestisci && !chiuso ? btn(p.ospiti.length ? "Gestisci" : "Invita", "q", ospiti, { id: "prj-ospiti" }) : null) : null, prop("luogo", "Dove", [val(p.valori.luogo), p.zona].filter(Boolean).join(" · ") || "—"),
           appr ? prop("dir", "Approvato", dIt(appr.data) + (appr.verbale ? ", verbale n. " + appr.verbale : "") + (appr.esito === "Approvato con modifiche" ? ", con modifiche" : "")) : null,
           idx < 2 && idx >= 0 ? prop("ok", "Scheda", barra(p.parti, 7, p.parti + (p.parti === 1 ? " parte pronta su 7" : " parti pronte su 7"))) : p.cose ? prop("ok", "Avanzamento", barra(p.fatte, p.cose, p.fatte + (p.fatte === 1 ? " cosa fatta su " : " cose fatte su ") + p.cose)) : null,
           prop("pag", "Numero", p.id)),
@@ -2435,9 +2438,23 @@ const PROGETTI = (function () {
       h("div", { class: "prj-az" }, btn("Salva", "pri", e => occupa(e.currentTarget, async () => { if (!a.value) { a.focus(); throw new Error("Scegli il responsabile."); } if (a.value === b.value) { b.focus(); throw new Error("Responsabile e vice devono essere due persone diverse."); } await fai("responsabili", { resp: a.value, vice: b.value }, "Salvato."); o.via(); }), { id: "prj-rsok" }), btn("Annulla", "", () => o.via())));
   }
   /* ---------------- 2.23 deleghe: chi altro scrive scheda e relazione di questo progetto */
+  /* 2.27 esterni e associazioni invitati in questo progetto; che cosa vedono in più lo decide chi guida il Tavolo */
+  const OV = [["file", "File del progetto", "L'archivio su Google Drive"], ["odg", "Ordine del giorno", "Punti, allegati e collegamento video delle riunioni"], ["appunti", "Appunti del Tavolo", "Li legge e ne propone di nuovi"], ["progetti", "Altri progetti del Tavolo", "In sola lettura"]];
+  async function ospiti() {
+    const p = P; let r; try { r = await H.fai("ospiti_elenco", { id: p.id }, T.id); } catch (e) { err(e); return; } if (P !== p) return;
+    const k = (x) => x.tipo + "|" + x.rif, S = new Map(p.ospiti.map(x => [k(x), { tipo: x.tipo, rif: x.rif, nome: x.nome, vede: { ...(x.vede || {}) } }])), L = r.ospitabili.slice(); p.ospiti.forEach(x => { if (!L.some(y => k(y) === k(x))) L.unshift({ ...x, nota: "Già nel Tavolo o senza tessera" }); });
+    const q = h("input", { type: "search", id: "prj-oq", placeholder: "Cerca una persona o un'associazione", "aria-label": "Cerca una persona o un'associazione", oninput: () => dis() }), li = h("div", { class: "prj-pe prj-osl" });
+    const dis = () => { const t = q.value.trim().toLowerCase(), V = L.filter(x => !t || (x.nome + " " + (x.nota || "")).toLowerCase().includes(t)).sort((a, b) => (S.has(k(b)) - S.has(k(a)))); li.replaceChildren(...V.slice(0, 60).map(x => { const o = S.get(k(x));
+      return h("div", { class: "prj-os" }, h("label", {}, av(x.nome, true), h("span", {}, h("b", {}, x.nome), h("small", {}, [x.tipo === "Associazione" ? "Associazione" : "", x.nota].filter(Boolean).join(" · "))), h("input", { type: "checkbox", "data-osp": x.rif, checked: !!o, onchange: e => { if (e.target.checked) S.set(k(x), { tipo: x.tipo, rif: x.rif, nome: x.nome, vede: {} }); else S.delete(k(x)); const f = x.rif; dis(); const n = li.querySelector('[data-osp="' + f + '"]'); if (n) n.focus(); } })),
+        o && r.visibilita ? h("div", { class: "prj-ov2", role: "group", "aria-label": "Che cosa vede in più " + x.nome }, h("small", {}, "Può vedere anche:"), OV.map(([c, l, d]) => h("label", { title: d }, h("input", { type: "checkbox", "data-vede": c, checked: !!o.vede[c], onchange: e => { if (e.target.checked) o.vede[c] = 1; else delete o.vede[c]; } }), l))) : null); }), V.length ? "" : h("p", { class: "prj-no" }, L.length ? "Nessun risultato." : "Nessun esterno registrato: li aggiungono i Coordinatori nel Gestionale, in «Partecipanti esterni» e «Associazioni».")); };
+    dis();
+    const o = finestra("Esterni del progetto", h("p", {}, "Chi inviti qui vede solo questo progetto con i suoi appunti, le date delle riunioni e i resoconti del Tavolo. Chi fa già parte del Tavolo non va invitato."), h("div", { class: "prj-cp" }, q), li,
+      h("p", { class: "prj-so" }, r.visibilita ? "Per far scrivere scheda e relazione a una persona usa poi «Scegli chi scrive»." : "Che cosa vedono in più lo decidono il Referente e il vice del Tavolo o i Coordinatori."),
+      h("div", { class: "prj-az" }, btn("Salva", "pri", e => occupa(e.currentTarget, async () => { const z = await fai("ospiti", { ospiti: [...S.values()].map(x => ({ tipo: x.tipo, rif: x.rif, vede: x.vede })) }); o.via(); H.toast((z.senza || []).length ? "Salvato. Avvisa tu " + z.senza.join(", ") + ": manca un indirizzo e-mail." : "Salvato.", "ok"); }), { id: "prj-osok" }), btn("Annulla", "", () => o.via())));
+  }
   function delega() {
     const L = P.delegabili || [], k = (x) => x.tipo + "|" + (x.rif || x.nome), D = new Set((P.delegati || []).map(k)), pe = h("div", { class: "prj-pe" }, L.map((x, i) => h("label", {}, av(x.nome, true), h("span", {}, h("b", {}, x.nome), h("small", {}, x.nota)), h("input", { type: "checkbox", value: i, checked: D.has(k(x)) }))));
-    const o = finestra("Chi scrive in questo progetto?", h("p", {}, "Scegli chi può compilare la scheda e scrivere la relazione insieme al Referente e al vice. Vale solo per questo progetto."), L.length ? pe : h("p", { class: "prj-no" }, "Nel Tavolo non ci sono altre persone da delegare."), h("p", { class: "prj-so" }, "Word e PDF restano al Referente e al vice."),
+    const o = finestra("Chi scrive in questo progetto?", h("p", {}, P.puo.rel ? "Scegli chi può compilare la scheda e scrivere la relazione insieme al Referente e al vice. Vale solo per questo progetto." : "Scegli quali esterni possono compilare la scheda e scrivere la relazione. Aderenti, volontari e Direttivo li sceglie il Referente del Tavolo."), L.length ? pe : h("p", { class: "prj-no" }, P.puo.rel ? "Nel Tavolo non ci sono altre persone da scegliere." : "Nessun esterno partecipa al progetto: prima invitalo."), h("p", { class: "prj-so" }, "Per le associazioni si scelgono le singole persone. Word e PDF restano al Referente e al vice."),
       h("div", { class: "prj-az" }, L.length ? btn("Salva", "pri", e => occupa(e.currentTarget, async () => { const r = await fai("delega", { persone: [...pe.querySelectorAll("input:checked")].map(i => { const x = L[+i.value]; return { nome: x.nome, tipo: x.tipo, rif: x.rif }; }) }); o.via(); H.toast((r.senza || []).length ? "Salvato. Avvisa tu " + r.senza.join(", ") + ": non abbiamo un indirizzo e-mail." : "Salvato.", "ok"); }), { id: "prj-dlok" }) : null, btn("Annulla", "", () => o.via())));
   }
   /* ---------------- 2.23 appunti del progetto */
@@ -2462,7 +2479,7 @@ const PROGETTI = (function () {
     const salva = () => bz.set(p.id, "app", t.value || x.value ? { t: t.value, x: x.value, tok } : null), t = h("input", { type: "text", id: "prj-at", maxlength: 160, oninput: salva }), x = h("textarea", { id: "prj-ax", rows: 6, maxlength: 10000, oninput: salva }); t.value = B.t || ""; x.value = B.x || "";
     const li = h("div", { class: "prj-af2" }), mostra = () => li.replaceChildren(...F.map(f => h("span", {}, f.name, h("button", { type: "button", "aria-label": "Togli " + f.name, onclick: () => { F = F.filter(y => y !== f); mostra(); } }, ic("x", 13)))));
     const inp = h("input", { type: "file", id: "prj-af", accept: "image/*,application/pdf", multiple: true, hidden: true, onchange: async () => { const L = [...inp.files]; inp.value = ""; bf.disabled = true; for (const f of L) { if (F.length >= 6) { H.toast("Massimo 6 file per appunto.", "warn"); break; } try { F.push(await prepara(f)); } catch (e) { err(e); } } bf.disabled = false; mostra(); } }), bf = btn([ic("foto", 17), "Foto o PDF"], "", () => inp.click());
-    const o = finestra("Nuovo appunto", h("div", { class: "prj-cp" }, h("label", { for: "prj-at" }, "Titolo"), t), h("div", { class: "prj-cp" }, h("label", { for: "prj-ax" }, "Testo"), h("small", {}, "Per un elenco comincia le righe con «-»"), x), bf, inp, li, h("p", { class: "prj-so" }, "Lo leggono le persone del Tavolo e il Direttivo" + (H.appunto ? "; lo ritrovi anche nei tuoi Appunti" : "") + ". Non scrivere dati di altri cittadini né dati sulla salute; nelle foto evita volti e targhe."),
+    const o = finestra("Nuovo appunto", h("div", { class: "prj-cp" }, h("label", { for: "prj-at" }, "Titolo"), t), h("div", { class: "prj-cp" }, h("label", { for: "prj-ax" }, "Testo"), h("small", {}, "Per un elenco comincia le righe con «-»"), x), bf, inp, li, h("p", { class: "prj-so" }, "Lo leggono le persone del Tavolo, il Direttivo e gli esterni del progetto" + (H.appunto ? "; lo ritrovi anche nei tuoi Appunti" : "") + ". Non scrivere dati di altri cittadini né dati sulla salute; nelle foto evita volti e targhe."),
       h("div", { class: "prj-az" }, btn("Aggiungi al progetto", "pri", e => occupa(e.currentTarget, async () => { if (!t.value.trim()) { t.focus(); throw new Error("Scrivi un titolo per l'appunto."); } if (!x.value.trim() && !F.length) { x.focus(); throw new Error("Scrivi il testo dell'appunto o aggiungi una foto."); } if (bf.disabled) throw new Error("Aspetta che i file siano pronti."); await fai("appunto", { fa: "crea", titolo: t.value.trim(), testo: x.value.trim(), files: F, token: tok }); bz.set(p.id, "app", null); o.via(); H.toast("Appunto aggiunto al progetto.", "ok"); }), { id: "prj-aok" }), btn("Annulla", "", () => o.via()))); if (!B.t) t.focus();
   }
   async function collega() {
@@ -2555,7 +2572,7 @@ const PROGETTI = (function () {
     if (p.puo.note && vivo) { const t = h("textarea", { id: "prj-nota", rows: 2, maxlength: 3000, placeholder: "Scrivi una nota al Tavolo", "aria-label": "Scrivi una nota al Tavolo", oninput: () => bz.set(p.id, "nota", t.value || null) }), nf = h("span", { class: "prj-m" }), inp = h("input", { type: "file", accept: "image/*,application/pdf", hidden: true, onchange: async () => { const x = inp.files[0]; if (!x) return; try { nf.textContent = "Preparo il file…"; f = await prepara(x); nf.textContent = f.name; } catch (e) { f = null; nf.textContent = ""; err(e); } inp.value = ""; } });
       t.value = bz.get(p.id, "nota") || "";
       out.append(h("div", { class: "prj-sn" }, t, h("div", {}, btn([ic("foto", 17), "Foto o PDF"], "", () => inp.click()), inp, nf, btn("Pubblica", "pri", e => occupa(e.currentTarget, async () => { if (!t.value.trim() && !f) { t.focus(); throw new Error("Scrivi una nota o aggiungi una foto."); } const tx = t.value.trim(), ff = f; await H.fai("nota", { id: p.id, testo: tx, file: ff }, T.id).then(r => { bz.set(p.id, "nota", null); if (P && P.id === p.id) { P = r.progetto; pagina(true); } H.toast("Pubblicato nel diario.", "ok"); }); }), { id: "prj-pub" }))),
-        h("p", { class: "prj-so" }, "Lo leggono le persone del Tavolo e il Direttivo. Non scrivere dati di altri cittadini né dati sulla salute; nelle foto evita volti e targhe.")); }
+        h("p", { class: "prj-so" }, "Lo leggono le persone del Tavolo, il Direttivo e gli esterni del progetto. Non scrivere dati di altri cittadini né dati sulla salute; nelle foto evita volti e targhe.")); }
     if (!p.diario.length) out.append(h("p", { class: "prj-no" }, "Nessuna nota."));
     p.diario.forEach(n => { const im = n.file && /^image\//.test(n.file.mime), fo = n.file ? (im ? h("button", { type: "button", class: "prj-ft", "aria-label": "Apri la foto " + n.file.nome }, h("span", { class: "prj-sp" })) : h("button", { type: "button", class: "prj-b" }, ic("file", 16), n.file.nome)) : null;
       if (fo) { fo.onclick = async () => { try { const u = await blobDi(n), a = h("a", { href: u, target: "_blank", rel: "noopener" }); document.body.append(a); a.click(); a.remove(); } catch (e) { err(e); } }; if (im) blobDi(n).then(u => { fo.replaceChildren(h("img", { src: u, alt: "Foto di " + n.autore })); }).catch(() => { fo.textContent = "Foto non disponibile"; }); }
@@ -2596,7 +2613,7 @@ async function tavoliScarica() {
   try {
     if (L.length) {                                            // più tessere: per ogni Tavolo vale quella con cui si partecipa già
       const m = new Map(); let ok = false, ult = null;
-      for (const t of L) try { const r = await pubblica("tavoli_mie", { codice: t.codice }); ok = true; r.tavoli.forEach(v => { v.con = t.codice; const p = m.get(v.id); if (!p || (!p.dentro && (v.dentro || (!p.richiesta && v.richiesta)))) { if (p && !v.riunioni.length) v.riunioni = p.riunioni; m.set(v.id, v); } }); } catch (e) { ult = e; }
+      for (const t of L) try { const r = await pubblica("tavoli_mie", { codice: t.codice }); ok = true; r.tavoli.forEach(v => { v.con = t.codice; const p = m.get(v.id); if (!p || (!p.dentro && (v.dentro || (v.ospite && !p.ospite) || (!p.richiesta && v.richiesta)))) { if (p && !v.riunioni.length) v.riunioni = p.riunioni; m.set(v.id, v); } }); } catch (e) { ult = e; }
       if (!ok) { if (ult && !ult.rete) aggiornaTessere(); throw ult; }
       const n = { tavoli: [...m.values()], t: Date.now(), con: "tessera" }; ls.set("tavoliTes", n); return n;
     }
@@ -2706,9 +2723,10 @@ function porteTavoli() {          // come si entra nei Tavoli, per chi non ha un
 function scrAttivita() {
   const L = tesOk();
   const disegna = (c) => {
-    const T = tavoliVista(c), miei = T.filter(v => v.dentro), altri = T.filter(v => !v.dentro);
+    const T = tavoliVista(c), miei = T.filter(v => v.dentro || v.ospite), altri = T.filter(v => !v.dentro && !v.ospite), ext = spzTes();
     pagina(`${testata("Attività Comitato", "Volontari, Tavoli tematici e Direttivo", "#home")}
       ${L.length ? `<div class="atv-ts">${L.map(t => `<a href="#tessera-qr/${tessere().indexOf(t)}"><i style="background:${tt(t).sw}"></i><span><b>${esc(tt(t).tit)}</b><small>${esc(t.codice)}</small></span><em>QR</em></a>`).join("")}</div>` : ""}
+      ${ext ? `<a class="spz-cta" id="spz-cta" href="#spazio">${ic("tavoli")}<span><b>Area di lavoro</b><small>Tavoli, progetti, appunti, riunioni e resoconti</small></span>${ic("next")}</a>` : ""}
       ${parteVolontario()}
       <section class="atv tav" id="atv-tav"><div class="atv-h"><img class="atv-lg" src="logo-tavoli.png" alt=""><div><h2>Tavoli Tematici</h2><p>Gruppi di lavoro che studiano un tema e preparano proposte per il Direttivo</p></div></div></section>
       ${miei.length ? `<p class="atv-k">I tuoi Tavoli</p><div class="tvps">${miei.map(tavCard).join("")}</div>` : ""}
@@ -2771,13 +2789,13 @@ function scrTavoloC(id, giaLetto) {
   if (!giaLetto) { const prima = JSON.stringify(v); tavoliScarica().then(() => { if (location.hash === "#tavolo/" + encodeURIComponent(id) && !$("#ov") && JSON.stringify(tavoliVista(tavC()).find(x => x.id === id)) !== prima) scrTavoloC(id, true); }); }
 }
 /* ---------- 1.15 Progetti del Tavolo (modulo comune progetti.js): solo per chi partecipa al Tavolo, con la sua tessera ---------- */
-const prgTav = (id) => (tavC().tavoli || []).find(x => x.id === id), prgTes = (tav) => { const v = prgTav(tav), L = tesOk(); return (L.find(t => v && t.codice === v.con) || L[0] || {}); };
+const prgTav = (id) => (tavC().tavoli || []).find(x => x.id === id), prgTes = (tav) => { if (spzUsa(tav)) return spzTes(); const v = prgTav(tav), L = tesOk(); return (L.find(t => v && t.codice === v.con) || L[0] || {}); };
 const PRG_ZONE = ["Lavagnola", "Santuario", "Montemoro", "Marmorassi", "Cantagalletto e zone collinari"];      // come nella scheda progetto
 /* 1.18 anteprima PDF della relazione: il generatore (relazione.js) e caratteri e loghi del Comitato si scaricano solo al primo uso. Word e PDF li crea solo il Referente del Tavolo */
 let relLibC = null, relModC = {};
 const relCaricaC = () => relLibC = relLibC || new Promise((ok, ko) => { const s = document.createElement("script"); s.src = "relazione.js?v=" + VERSIONE; s.onload = () => ok(); s.onerror = () => { relLibC = null; s.remove(); ko(new Error("Per la prima anteprima serve la rete.")); }; document.head.append(s); });
 PROGETTI.init({ relazione: async (tav, id) => { await relCaricaC(); return relModC[id] = relModC[id] || await pubblica("prg_citt_rel", { codice: prgTes(tav).codice, id, fa: "modello" }); }, toast: (t) => toast(t), zone: () => PRG_ZONE,
-  lista: async (tavolo) => (await pubblica("prg_citt_leggi", { codice: prgTes(tavolo).codice, tavolo })).progetti, leggi: async (id, tav) => (await pubblica("prg_citt_leggi", { codice: prgTes(tav).codice, id })).progetto,
+  lista: async (tavolo) => (await pubblica("prg_citt_leggi", { codice: prgTes(tavolo).codice, tavolo: tavolo === "_" ? "" : tavolo })).progetti, leggi: async (id, tav) => (await pubblica("prg_citt_leggi", { codice: prgTes(tav).codice, id })).progetto,
   arch: (d, tav) => pubblica("prg_citt_arch", Object.assign({ codice: prgTes(tav).codice }, d)), archFile: (d) => pubblica("prg_arch_f", d), rel: (dati, tav) => pubblica("prg_citt_rel", Object.assign({ codice: prgTes(tav).codice }, dati)), fai: (azione, dati, tav) => pubblica("prg_citt", Object.assign({ codice: prgTes(tav).codice, azione }, dati)), file: async (id, file, tav, ante) => (await pubblica("prg_citt_leggi", { codice: prgTes(tav).codice, id, file, anteprima: !!ante })).file,
   vai: (tav, id) => { const h = "#progetti/" + encodeURIComponent(tav) + (id ? "/" + String(id).split("/").map(encodeURIComponent).join("/") : ""); if (location.hash === h) route(); else if (/\/nuovo$/.test(location.hash) && id) location.replace(h); else location.hash = h; } });
 function scrProgettiC(tav, id, letto) {
@@ -2785,7 +2803,7 @@ function scrProgettiC(tav, id, letto) {
   const v = tesOk().length && prgTav(tav), tn = "#tavolo/" + encodeURIComponent(tav);
   if (!v || !v.dentro) { pagina(`${testata("Progetti", "", "#attivita")}<p class="phint">${letto || !tesOk().length ? "I progetti li vede chi partecipa al Tavolo con la sua tessera." : "Carico i progetti…"}</p>`, "#home", true); if (!letto && tesOk().length) tavoliScarica().then(() => { if (location.hash.startsWith("#progetti/")) scrProgettiC(tav, id, true); }); return; }
   pagina(`${testata(id === "nuovo" ? "Nuovo progetto" : rel ? "Relazione" : id ? "Progetto" : "Progetti", v.nome, rel ? "#progetti/" + encodeURIComponent(tav) + "/" + encodeURIComponent(sch) : id ? "#progetti/" + encodeURIComponent(tav) : tn)}<div id="prj-box"></div>`, "#home", true);
-  PROGETTI.render($("#prj-box"), { id: v.id, nome: v.nome, nuovo: true }, id || null);
+  PROGETTI.render($("#prj-box"), { id: v.id, nome: v.nome, nuovo: prgTes(v.id).tipo !== "esterno" }, id || null);
 }
 /* nella pagina del Tavolo: quanti progetti e che cosa tocca a me */
 async function prgSunto(v) { try { const L = (await pubblica("prg_citt_leggi", { codice: prgTes(v.id).codice, tavolo: v.id })).progetti, n = L.filter(x => !["Concluso", "Non approvato"].includes(x.fase)).length, m = L.reduce((a, x) => a + x.mie.length, 0), e = $("#tvp-prs"); if (e) { e.textContent = n ? n + (n === 1 ? " progetto aperto" : " progetti aperti") : L.length ? "Nessun progetto aperto" : "Ancora nessun progetto"; if (m) e.append(" · ", Object.assign(document.createElement("strong"), { textContent: m === 1 ? "1 cosa tocca a te" : m + " cose toccano a te" })); } } catch (e) { } }
@@ -2823,7 +2841,144 @@ function scrEsterno(sub) {
   };
 }
 
+/* ================= 1.21 AREA DI LAVORO dei partecipanti esterni (tessera EST), su telefono e computer =================
+   Tavoli, progetti, appunti, riunioni e documenti (solo i resoconti dei Tavoli), con una sola lettura («esterno_spazio»).
+   Che cosa si vede lo decide l'archivio: chi è nel Tavolo vede il Tavolo; chi è invitato in un progetto vede quello, le date delle riunioni e i resoconti. */
+const spzTes = () => tessere().find(t => t.tipo === "esterno" && t.stato === "Attiva") || null;
+const spzSolo = () => { const L = tesOk(); return L.length > 0 && L.every(t => t.tipo === "esterno"); };
+const spzC = () => { const t = spzTes(), c = t && ls.get("spazio", null); return c && c.con === t.codice ? c : null; };
+const spzTav = (id) => ((spzC() || {}).tavoli || []).find(v => v.id === id);
+/* il Tavolo si apre nell'area di lavoro, salvo quando vi si partecipa con un'altra tessera (aderente o volontario) */
+const spzUsa = (tav) => { const e = spzTes(); if (!e) return false; if (tav === "_") return true; const v = prgTav(tav); if (v && v.dentro && v.con !== e.codice) return false; return !!spzTav(tav) || (spzSolo() && !!v && (v.dentro || v.ospite)); };
+async function spzScarica() {
+  const t = spzTes(); if (!t) return null; const r = await pubblica("esterno_spazio", { codice: t.codice }); r.tavoli.forEach(v => { v.con = t.codice; }); const c = { con: t.codice, io: r.io, tavoli: r.tavoli, progetti: r.progetti, appunti: r.appunti, resoconti: r.resoconti, t: Date.now() }; ls.set("spazio", c); return c;
+}
+const SPZ = [["tavoli", "Tavoli", "tavoli"], ["progetti", "Progetti", "list"], ["appunti", "Appunti", "proposta"], ["riunioni", "Riunioni", "cal"], ["documenti", "Documenti", "doc"]];
+const spzH = (k) => k === "progetti" ? "#progetti/_" : "#spazio/" + k;
+function spzPagina(k, tit, sotto, corpo, back) {
+  const t = spzTes(), c = spzC(), voci = (cl) => SPZ.map(([v, l, i]) => `<a href="${spzH(v)}" class="${v === k ? "on" : ""}"${v === k ? ' aria-current="page"' : ""}>${ic(i)}<span>${l}</span></a>`).join("");
+  app.classList.add("spz-on");
+  app.innerHTML = `<div class="spz"><aside class="spz-l"><a class="spz-lg" href="#spazio"><img src="${LOGO_B}" alt=""><span><b>Area di lavoro</b><small>Tavoli tematici</small></span></a>
+      <nav aria-label="Area di lavoro">${voci()}</nav>
+      <div class="spz-io"><b>${esc(t.nome)}</b>${c && c.io.ente ? `<small>${esc(c.io.ente)}</small>` : ""}<a href="#tessera/${tessere().indexOf(t)}">La mia tessera</a><a href="#home">Torna all'App Cittadino</a></div></aside>
+    <main class="spz-m"><header class="spz-h">${back ? `<a class="pbk" href="${back}" aria-label="Indietro">${ic("back")}</a>` : `<a class="pbk spz-tel" href="#attivita" aria-label="Indietro">${ic("back")}</a>`}<div><h1>${esc(tit)}</h1>${sotto ? `<p>${esc(sotto)}</p>` : ""}</div></header>
+      <div class="spz-c" id="spz-c">${corpo}</div></main>
+    <nav class="spz-n" aria-label="Area di lavoro">${voci()}</nav></div>`;
+  window.scrollTo(0, 0);
+}
+const spzRiga = (o) => `<${o.h ? `a href="${esc(o.h)}"` : `button type="button" ${o.d || ""}`} class="spz-r"><span class="spz-rt"><b>${esc(o.t)}</b>${o.s ? `<small>${esc(o.s)}</small>` : ""}</span>${o.e ? pill(o.e, o.ec || "v") : ""}${ic("next", "prch")}</${o.h ? "a" : "button"}>`;
+const spzVuoto = (i, t, s) => `<div class="spz-v">${ic(i)}<b>${esc(t)}</b><p>${esc(s)}</p></div>`;
+const spzRiunioni = (c, tav) => c.tavoli.filter(v => !tav || v.id === tav).flatMap(v => (v.riunioni || []).map(r => Object.assign({ v }, r))).sort((a, b) => (a.data + a.ora).localeCompare(b.data + b.ora));
+function spzRiunione(r, conTav) {
+  const d = new Date(r.data + "T12:00"), odg = r.odg || [];
+  return `<div class="spz-ri"><span class="vol-d" aria-hidden="true"><small>${esc(d.toLocaleDateString("it-IT", { month: "short" }).replace(".", "").toUpperCase())}</small><b>${d.getDate()}</b></span><div><b>${esc(quandoR(r))}</b><small>${esc([conTav ? r.v.nome : "", r.luogo || "Luogo da definire", r.modalita && r.modalita !== "In presenza" ? r.modalita : ""].filter(Boolean).join(" · "))}</small>
+    ${/^https:\/\//.test(r.link || "") ? `<a href="${esc(r.link)}" target="_blank" rel="noopener">Collegati alla riunione</a>` : ""}
+    ${odg.length ? `<details class="tvo"><summary>Ordine del giorno${(r.appunti || []).length ? " e allegati" : ""}</summary><ol>${odg.map(p => `<li>${esc(p)}</li>`).join("")}</ol>${(r.appunti || []).map(p => `<div class="tva-f">${p.pdf ? `<button type="button" data-tf="${esc(p.pdf)}" data-tv="${esc(r.v.id)}">${ic("doc")} ${esc(p.titolo)} (PDF)</button>` : ""}${(p.files || []).map(f => `<button type="button" data-tf="${esc(f.id)}" data-tv="${esc(r.v.id)}">${ic("doc")} ${esc(f.nome)}</button>`).join("")}</div>`).join("")}</details>` : ""}</div></div>`;
+}
+const spzLegaFile = () => $$("[data-tf]").forEach(x => x.onclick = () => fileT(spzTav(x.dataset.tv), x.dataset.tf, x));
+const spzRes = (x, conTav) => ({ h: "#spazio/documenti/" + x.id, t: "Resoconto" + (x.numero ? " n. " + x.numero : "") + (x.data ? " del " + dIt(x.data) : ""), s: [conTav ? x.tavNome : "", x.argomenti.slice(0, 3).join(", ")].filter(Boolean).join(" · ") });
+const spzAppunti = (c, tav) => c.appunti.filter(a => !tav).map(a => ({ k: "p|" + a.progetto + "|" + a.id, t: a.titolo, s: ["Progetto «" + a.prgTitolo + "»", a.mio ? "tuo" : a.autore, String(a.quando).slice(0, 10)].join(" · "), mio: a.mio, o: String(a.quando).slice(0, 16).replace(/^(\d\d)\/(\d\d)\/(\d{4})/, "$3$2$1") }))
+  .concat(c.tavoli.filter(v => !tav || v.id === tav).flatMap(v => (v.appunti || []).map(a => ({ k: "t|" + v.id + "|" + a.id, t: a.titolo, s: [tav ? "" : "Tavolo «" + v.nome + "»", a.autore === c.io.nome + " (esterno)" ? "tuo" : a.autore, a.t].filter(Boolean).join(" · "), mio: a.autore === c.io.nome + " (esterno)", e: a.seduta ? "All'ordine del giorno" : a.stato === "Conclusa" ? "Conclusa" : "", o: String(a.t).slice(0, 10).replace(/^(\d\d)\/(\d\d)\/(\d{4})/, "$3$2$1") })))).sort((a, b) => b.o.localeCompare(a.o));
+const spzLegaApp = () => $$("[data-ap]").forEach(b => b.onclick = () => { const [q, a, id] = b.dataset.ap.split("|"); if (q === "t") apriAppuntoT(spzTav(a), id); else spzAppuntoP(a, id); });
+async function spzAppuntoP(prg, id) {
+  const con = spzTes().codice, o = modale(`<h2>Appunto</h2><p class="sub">Carico…</p><button type="button" class="btn t" id="ta-x">Chiudi</button>`); o.querySelector("#ta-x").onclick = chiudiModale;
+  try {
+    const a = (await pubblica("prg_citt_rel", { codice: con, id: prg, fa: "appunto_leggi", appunto: id })).appunto; if (!o.isConnected) return; const d = o.firstElementChild;
+    d.innerHTML = `<h2>${esc(a.titolo)}</h2><p class="sub">${esc(a.autore)} · ${esc(String(a.quando).slice(0, 10))}</p><div class="tat"></div>${(a.files || []).length ? `<div class="tva-f">${a.files.map(f => `<button type="button" data-pf="${esc(f.id)}">${ic("doc")} ${esc(f.nome)}</button>`).join("")}</div>` : ""}<a class="btn t" href="#progetti/_/${esc(prg)}">Apri il progetto</a><button type="button" class="btn p" id="ta-x">Chiudi</button>`;
+    const t = testoT(a.testo); d.querySelector(".tat").append(t.textContent.trim() ? t : "Nessun testo."); d.querySelector("#ta-x").onclick = chiudiModale;
+    d.querySelectorAll("[data-pf]").forEach(b => b.onclick = async () => { b.disabled = true; try { spzApriFile((await pubblica("prg_citt_leggi", { codice: con, id: prg, file: b.dataset.pf })).file); } catch (e) { toast(e.message); } finally { b.disabled = false; } });
+  } catch (e) { const p = o.querySelector(".sub"); if (p) p.textContent = e.message; }
+}
+function spzApriFile(f) { const x = atob(f.b64), u = new Uint8Array(x.length); for (let i = 0; i < x.length; i++) u[i] = x.charCodeAt(i); const sic = /^(image\/(png|jpeg|webp|gif)|application\/pdf)$/.test(f.mime), a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([u], { type: sic ? f.mime : "application/octet-stream" })); if (sic) a.target = "_blank"; else a.download = f.name; a.rel = "noopener"; document.body.append(a); a.click(); a.remove(); }
+/* nuovo appunto: in un progetto oppure per la prossima riunione del Tavolo */
+function spzNuovo(dove) {
+  const c = spzC(), D = c.progetti.filter(p => p.puo.note && !["Concluso", "Non approvato"].includes(p.fase)).map(p => ["p|" + p.id, "Progetto «" + p.titolo + "»"]).concat(c.tavoli.filter(v => v.dentro || (v.vede || {}).appunti).map(v => ["t|" + v.id, "Tavolo «" + v.nome + "» (prossima riunione)"]));
+  if (!D.length) { toast("Per ora non partecipi a progetti aperti o Tavoli in cui scrivere."); return; }
+  const tok = "spa" + telefonoId().slice(0, 8) + Date.now().toString(36) + Math.random().toString(36).slice(2, 10); let F = [];
+  const o = modale(`<h2>Nuovo appunto</h2><label class="vr-l" for="sa-d">Dove</label><select class="in" id="sa-d">${D.map(([k, l]) => `<option value="${esc(k)}"${k === dove ? " selected" : ""}>${esc(l)}</option>`).join("")}</select>
+    <label class="vr-l" for="sa-t">Titolo</label><input class="in" id="sa-t" maxlength="160"><label class="vr-l" for="sa-x">Testo</label><textarea class="in" id="sa-x" rows="6" maxlength="10000" placeholder="Per un elenco comincia le righe con «-»"></textarea>
+    <div class="tva-f" id="sa-l"></div><button type="button" class="btn s" id="sa-f">${ic("foto")} Aggiungi foto o PDF</button><input type="file" id="sa-i" accept="image/*,application/pdf" multiple hidden>
+    <p class="hint">Lo leggono il Tavolo, il Direttivo e gli altri esterni del progetto. Non scrivere dati di altri cittadini né dati sulla salute; nelle foto evita volti e targhe.</p><p class="perr" id="sa-e" role="alert" hidden></p>
+    <button type="button" class="btn p" id="sa-ok">Invia l'appunto</button><button type="button" class="btn t" id="sa-no">Annulla</button>`), q = (s) => o.querySelector(s), ko = (m) => { q("#sa-e").textContent = m; q("#sa-e").hidden = false; };
+  const mostra = () => { q("#sa-l").innerHTML = F.map((f, i) => `<button type="button" data-x="${i}" aria-label="Togli ${esc(f.name)}">${esc(f.name)} ✕</button>`).join(""); o.querySelectorAll("[data-x]").forEach(b => b.onclick = () => { F.splice(+b.dataset.x, 1); mostra(); }); };
+  q("#sa-f").onclick = () => q("#sa-i").click(); q("#sa-no").onclick = chiudiModale;
+  q("#sa-i").onchange = async (e) => { const L = [...e.target.files]; e.target.value = ""; for (const f of L) { if (F.length >= 6) { toast("Massimo 6 file per appunto."); break; } try { if (f.type === "application/pdf") { if (f.size > 5.5 * 1048576) throw new Error("Il PDF è troppo grande: massimo 5 MB."); F.push({ name: f.name, mime: f.type, b64: await new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(",")[1]); r.onerror = () => no(new Error("File non leggibile.")); r.readAsDataURL(f); }) }); } else F.push({ name: f.name.replace(/\.[^.]*$/, "") + ".jpg", mime: "image/jpeg", b64: (await riduci(f)).split(",")[1] }); } catch (x) { toast(x.message === "img" ? "Questo file non si può aggiungere: scegli una foto o un PDF." : x.message); } } mostra(); };
+  q("#sa-ok").onclick = async () => {
+    const t = q("#sa-t").value.trim(), x = q("#sa-x").value.trim(), [k, id] = q("#sa-d").value.split("|"), b = q("#sa-ok"); q("#sa-e").hidden = true; if (!t) { ko("Scrivi un titolo per l'appunto."); q("#sa-t").focus(); return; } if (!x && !F.length) { ko("Scrivi il testo o aggiungi una foto."); q("#sa-x").focus(); return; }
+    b.disabled = true; b.textContent = "Invio…"; const con = spzTes().codice;
+    try { await (k === "p" ? pubblica("prg_citt", { codice: con, azione: "appunto", id, fa: "crea", titolo: t, testo: x, files: F, token: tok }) : pubblica("esterno_appunto", { codice: con, tavolo: id, titolo: t, testo: x, files: F, token: tok })); chiudiModale(); toast("Appunto inviato."); await spzScarica().catch(() => { }); route(); }
+    catch (e) { b.disabled = false; b.textContent = "Invia l'appunto"; ko(e.rete ? "Senza rete l'appunto non parte: riprova quando sei connesso." : e.message); }
+  };
+  q("#sa-t").focus();
+}
+let SPZ_F = "tutti", SPZ_T = 0;
+function scrSpazio(k, id, letto) {
+  if (!spzTes()) { location.replace("#attivita"); return; } k = SPZ.some(x => x[0] === k) ? k : "tavoli"; if (k === "progetti") { location.replace("#progetti/_"); return; }
+  const c = spzC(), qui = location.hash, dopo = (n) => { if (location.hash === qui && !$("#ov") && n) { const y = window.scrollY; scrSpazio(k, id, true); window.scrollTo(0, y); } };
+  if (!letto && Date.now() - SPZ_T > 4000) { const p = c && JSON.stringify(Object.assign({}, c, { t: 0 })); SPZ_T = Date.now(); spzScarica().then(n => dopo(JSON.stringify(Object.assign({}, n, { t: 0 })) !== p), e => { SPZ_T = 0; if (!c) { const b = $("#spz-c"); if (location.hash === qui && b) b.innerHTML = spzVuoto("info", "Area non disponibile", e.message); } else if (!e.rete) aggiornaTessere().then(x => { if (x && location.hash === qui) route(); }); }); }
+  if (!c) { spzPagina(k, SPZ.find(x => x[0] === k)[1], "", `<p class="phint">Carico…</p>`); return; }
+  if (k === "tavoli" && id) return spzTavolo(id, c);
+  if (k === "documenti" && id) return spzDoc(id, c);
+  if (k === "tavoli") {
+    const mie = c.progetti.flatMap(p => p.mie.map(m => ({ p, m }))), R = spzRiunioni(c)[0], pr = (v) => c.progetti.filter(p => p.tavoli.some(t => t.id === v.id)).length;
+    spzPagina(k, "Ciao " + c.io.nome.split(" ")[0], c.io.ente || "Partecipante esterno", !c.tavoli.length ? spzVuoto("tavoli", "Non sei ancora in un Tavolo o in un progetto", "Quando il Referente ti aggiunge, lo trovi qui.") : `
+      ${mie.length ? `<section>${sez("Tocca a te")}<div class="spz-g1">${mie.map(({ p, m }) => spzRiga({ h: "#progetti/_/" + p.id, t: m.testo, s: p.titolo + (m.entro ? " · entro il " + dIt(m.entro) : "") })).join("")}</div></section>` : ""}
+      ${R ? `<section>${sez("Prossima riunione")}${spzRiunione(R, true)}</section>` : ""}
+      <section>${sez(c.tavoli.length === 1 ? "Il tuo Tavolo" : "I tuoi Tavoli")}<div class="spz-g">${c.tavoli.map(v => `<a class="spz-tv" href="#spazio/tavoli/${encodeURIComponent(v.id)}">${tavLogo(v)}<b>${esc(v.nome)}</b>${v.materia ? `<small>${esc(v.materia)}</small>` : ""}<span>${v.dentro ? "Partecipi al Tavolo · " + pr(v) + (pr(v) === 1 ? " progetto" : " progetti") : c.progetti.filter(p => p.puo.note && p.tavoli.some(t => t.id === v.id)).length === 1 ? "Partecipi a un progetto" : "Partecipi ad alcuni progetti"}</span></a>`).join("")}</div></section>`);
+  } else if (k === "appunti") {
+    const A = spzAppunti(c), V = A.filter(a => SPZ_F === "tutti" || a.mio);
+    spzPagina(k, "Appunti", "Dei progetti e dei Tavoli", `<div class="spz-b"><div class="spz-f" role="group" aria-label="Quali appunti">${[["tutti", "Tutti"], ["miei", "I miei"]].map(([f, l]) => `<button type="button" data-f="${f}" aria-pressed="${SPZ_F === f}">${l}</button>`).join("")}</div><button type="button" class="pbt pb spz-nu" id="spz-nuovo">${ic("plus")} Nuovo appunto</button></div>
+      ${V.length ? `<div class="spz-g1">${V.map(a => spzRiga({ d: `data-ap="${esc(a.k)}"`, t: a.t, s: a.s, e: a.e })).join("")}</div>` : spzVuoto("proposta", "Nessun appunto", "Scrivi un'idea, un'osservazione o aggiungi una foto.")}`);
+    $$("[data-f]").forEach(b => b.onclick = () => { SPZ_F = b.dataset.f; scrSpazio(k, "", true); }); $("#spz-nuovo").onclick = () => spzNuovo(); spzLegaApp();
+  } else if (k === "riunioni") {
+    const R = spzRiunioni(c); spzPagina(k, "Riunioni", "In programma nei tuoi Tavoli", R.length ? `<div class="spz-g1">${R.map(r => spzRiunione(r, true)).join("")}</div>${nota("Alle riunioni partecipi su invito del Referente, con funzione consultiva: le decisioni le prende il Direttivo.")}` : spzVuoto("cal", "Nessuna riunione in programma", "Quando il Referente ne convoca una la trovi qui.")); spzLegaFile();
+  } else {
+    const T = c.tavoli.filter(v => c.resoconti.some(x => x.tavolo === v.id)); spzPagina(k, "Documenti", "Resoconti dei Tavoli tematici", T.length ? T.map(v => `<section>${T.length > 1 ? sez(v.nome) : ""}<div class="spz-g1">${c.resoconti.filter(x => x.tavolo === v.id).map(x => spzRiga(spzRes(x))).join("")}</div></section>`).join("") : spzVuoto("doc", "Nessun resoconto", "Qui arrivano i resoconti delle riunioni, dopo che il Tavolo li ha chiusi."));
+  }
+}
+function spzTavolo(id, c) {
+  const v = c.tavoli.find(x => x.id === id); if (!v) { spzPagina("tavoli", "Tavolo tematico", "", spzVuoto("tavoli", "Tavolo non disponibile", "Non vi partecipi più oppure è stato chiuso."), "#spazio"); return; }
+  const R = spzRiunioni(c, id), P = c.progetti.filter(p => p.tavoli.some(t => t.id === id)), A = spzAppunti(c, id), D = c.resoconti.filter(x => x.tavolo === id), scrive = v.dentro || (v.vede || {}).appunti;
+  spzPagina("tavoli", v.nome, v.materia || "Tavolo tematico", `<div class="spz-2"><div>
+      ${v.obiettivi ? `<section>${sez("Di cosa si occupa")}<p class="tvp-o">${esc(v.obiettivi)}</p></section>` : ""}
+      <section>${sez("Progetti")}${P.length ? `<div class="spz-g1">${P.map(p => spzRiga({ h: "#progetti/_/" + p.id, t: p.icona + " " + p.titolo, s: p.prossimo ? "Prossimo passo: " + p.prossimo.testo : "", e: p.fase, ec: p.fase === "In corso" ? "v" : "b" })).join("")}</div>` : `<p class="phint">Nessun progetto, per ora.</p>`}</section>
+      ${scrive ? `<section>${sez("Appunti da discutere")}${A.length ? `<div class="spz-g1">${A.map(a => spzRiga({ d: `data-ap="${esc(a.k)}"`, t: a.t, s: a.s, e: a.e })).join("")}</div>` : `<p class="phint">Nessun appunto.</p>`}<button type="button" class="pbt ps" id="spz-nuovo">Proponi un appunto al Tavolo</button></section>` : ""}</div><div>
+      <section>${sez("Referenti")}${dati([["Referente", v.referente || "—"], ["Vice", v.vice]])}</section>
+      <section>${sez("Riunioni")}${R.length ? `<div class="spz-g1">${R.map(r => spzRiunione(r)).join("")}</div>` : `<p class="phint">Nessuna riunione in programma.</p>`}</section>
+      <section>${sez("Resoconti")}${D.length ? `<div class="spz-g1">${D.map(x => spzRiga(spzRes(x))).join("")}</div>` : `<p class="phint">Nessun resoconto.</p>`}</section></div></div>
+      ${v.dentro ? "" : nota("Sei invitato in un progetto di questo Tavolo: vedi il progetto, le date delle riunioni e i resoconti. Per vedere altro chiedi al Referente.")}`, "#spazio");
+  const b = $("#spz-nuovo"); if (b) b.onclick = () => spzNuovo("t|" + id); spzLegaApp(); spzLegaFile();
+}
+async function spzDoc(id, c) {
+  const x = c.resoconti.find(y => y.id === id), tit = x ? spzRes(x).t : "Resoconto", qui = location.hash; spzPagina("documenti", tit, x ? x.tavNome : "", `<p class="phint">Apro il resoconto…</p>`, "#spazio/documenti");
+  let d; try { d = (await pubblica("esterno_resoconto", { codice: spzTes().codice, id })).resoconto; } catch (e) { if (location.hash === qui) $("#spz-c").innerHTML = spzVuoto("doc", "Resoconto non disponibile", e.rete ? "Serve la connessione." : e.message); return; } if (location.hash !== qui) return;
+  const par = (t) => String(t || "").split(/\n+/).filter(p => p.trim()).map(p => `<p>${esc(p)}</p>`).join(""), dt = (s) => /^\d{4}-/.test(s) ? dIt(s) : s;
+  $("#spz-c").innerHTML = `<div class="spz-b"><span></span><button type="button" class="pbt ps spz-nu" id="spz-st">Stampa o salva in PDF</button></div><article class="spz-d"><header>${tavLogo({ logo: d.logo })}<div><small>Tavolo tematico</small><h2>${esc(d.tavolo)}</h2><p>${esc(tit)}</p></div></header>
+    ${dati([["Data", dt(d.data)], ["Orario", d.orario], ["Luogo", [d.luogo, d.modalita].filter(Boolean).join(" · ")], ["Referente", d.referente]].filter(r => r[1]))}
+    ${d.argomenti.map((a, i) => `<section><h3>${i + 1}. ${esc(a.titolo || "Argomento")}</h3>${a.riferimento ? `<p class="spz-rf">${esc(a.riferimento)}</p>` : ""}${par(a.sintesi)}${a.proposta ? `<div class="spz-pr"><b>Proposta al Direttivo</b>${par(a.proposta)}</div>` : ""}</section>`).join("")}
+    ${d.svolgimento ? `<section><h3>Svolgimento</h3>${par(d.svolgimento)}</section>` : ""}
+    ${d.azioni.length ? `<section><h3>Che cosa si fa</h3><ul>${d.azioni.map(a => `<li>${esc([a.cosa, a.chi, a.entro ? "entro il " + dt(a.entro) : ""].filter(Boolean).join(" · "))}</li>`).join("")}</ul></section>` : ""}
+    ${d.prossima ? `<p><b>Prossima riunione:</b> ${esc(dt(d.prossima))}</p>` : ""}</article>`;
+  $("#spz-st").onclick = () => window.print();
+}
+/* progetti: stesso modulo delle altre app, dentro l'area di lavoro */
+function spzProgetti(tav, id) {
+  const sch = String(id || "").replace(/\/relazione$/, ""), rel = sch !== String(id || ""), base = "#progetti/" + encodeURIComponent(tav), c = spzC(), v = tav !== "_" && (spzTav(tav) || prgTav(tav)); if (id === "nuovo") { location.replace(base); return; }
+  spzPagina("progetti", rel ? "Relazione" : id ? "Progetto" : "Progetti", v ? v.nome : id ? "" : "Quelli a cui partecipi", `<div id="prj-box"></div>`, rel ? base + "/" + encodeURIComponent(sch) : id ? base : tav !== "_" ? "#spazio/tavoli/" + encodeURIComponent(tav) : "");
+  PROGETTI.render($("#prj-box"), { id: tav, nome: v ? v.nome : "", nuovo: false, tutti: tav === "_" && (!c || c.tavoli.length > 1) ? (c ? c.tavoli : []) : null }, id || null);
+  if (!c) spzScarica().catch(() => { });
+}
+/* dal telefono: codice per aprire la stessa tessera anche sul computer */
+async function spzComputer() {
+  const o = modale(`<h2>Usa anche il computer</h2><p class="sub">Creo il codice…</p><button type="button" class="btn t" id="sc-x">Chiudi</button>`); o.querySelector("#sc-x").onclick = chiudiModale;
+  try { const r = await pubblica("tessera_dispositivo", { codice: spzTes().codice }); if (!o.isConnected) return; const u = location.href.split("#")[0].split("?")[0];
+    o.firstElementChild.innerHTML = `<h2>Usa anche il computer</h2><ol class="spz-ol"><li>Sul computer apri <b class="spz-u">${esc(u)}</b></li><li>Vai in «Tessere» e scegli «Aggiungi una tessera».</li><li>Scrivi questo codice:</li></ol><div class="code sm"><b>${esc(r.codice)}</b><span class="hint">Vale ${r.minuti} minuti, una volta sola</span></div>
+      <p class="hint">La tessera funziona su due dispositivi. Un nuovo collegamento prende il posto del computer precedente. Su un computer condiviso, alla fine togli la tessera.</p><button type="button" class="btn p" id="sc-x">Ho fatto</button>`; o.querySelector("#sc-x").onclick = chiudiModale; }
+  catch (e) { const p = o.querySelector(".sub"); if (p) p.textContent = e.message; }
+}
+
 function route() {
+  app.classList.remove("spz-on");
   chiudiModale(); if (!PORT) PROGETTI.chiudi();
   const h = PORT ? HASH : location.hash.replace(/^#/, "");
   const q = PORT ? null : new URLSearchParams(location.search).get("modulo");
@@ -2832,6 +2987,7 @@ function route() {
   app.classList.toggle("modpc", PORT && /^modulo\//.test(h || ""));
   if (PORT && (!h || ["home", "inviate", "allerta", "benvenuto"].includes(h))) { scrPortale(); return; }
   if (PORT && h === "profilo") { scrPortale(); informativaCompleta(); return; }
+  if (!h && !PORT && spzTes() && spzSolo() && window.innerWidth >= 1000) { location.replace("#spazio"); return; }      // 1.21 sul computer con la sola tessera esterna si apre l'area di lavoro
   if (!h) { if (!ls.get("visto") && !standalone()) scrBenvenuto(); else scrHome(); return; }
   const [a, b, c] = h.split("/");
   if (a === "home") scrHome();
@@ -2850,7 +3006,9 @@ function route() {
   else if (!PORT && a === "lasciato") scrLasciato(b);
   else if (a === "volontari" && !PORT) scrVolontari(b === "benvenuto");
   else if (!PORT && (a === "attivita" || a === "tavoli")) scrAttivita();
-  else if (!PORT && a === "progetti") scrProgettiC(decodeURIComponent(b || ""), c ? decodeURIComponent(c) + (/\/relazione$/.test(location.hash) ? "/relazione" : "") : "");
+  else if (!PORT && a === "spazio") scrSpazio(b, c ? decodeURIComponent(c) : "");
+  else if (!PORT && a === "progetti") (spzUsa(decodeURIComponent(b || "")) ? spzProgetti : scrProgettiC)(decodeURIComponent(b || ""), c ? decodeURIComponent(c) + (/\/relazione$/.test(location.hash) ? "/relazione" : "") : "");
+  else if (!PORT && a === "tavolo" && spzUsa(decodeURIComponent(b || ""))) scrSpazio("tavoli", decodeURIComponent(b));
   else if (!PORT && a === "tavolo") scrTavoloC(decodeURIComponent(b || ""));
   else if (!PORT && a === "direttivo") scrDirettivoC();
   else if (!PORT && a === "direttivo-msg") scrMsgDir(decodeURIComponent(b || ""));
